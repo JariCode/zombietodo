@@ -923,8 +923,6 @@ function k_renderChildren(parentId, depth, childrenByParent, byId, visited) {
     return html;
 }
 
-let tlDragAbort = null; // Edellisen k_build-kutsun vetokuuntelijat — puretaan ennen uusien kiinnittämistä
-let tlDidDrag = false; // true kun aikajanaa oikeasti vedettiin — estää vedon päättävää taustaklikkausta sulkemasta koostemodalia
 
 function k_build(tasks) {
     const byId = {}, childrenByParent = {};
@@ -960,32 +958,30 @@ function k_build(tasks) {
         html += '</div>';
     }
 
-    html += '<h3 class="kooste-heading done-title">🩸 Aikajana</h3>';
+    html += '<h3 class="kooste-heading done-title">🩸 Kestopalkit</h3>';
     const DAY = 24 * 60 * 60 * 1000; // Yksi päivä millisekunteina
-    const DAY_PX = 60;               // Yhden päivän leveys pikseleinä aikajanalla
     // Nollaa kellonajan — palauttaa päivän alun (keskiyö) millisekunteina
     const dayStart = function(str) {
         const d = new Date(str.replace(' ', 'T'));
         return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     };
     const tl = [];
-    let minDay = null, maxDay = null;
     tasks.forEach(function(t) {
-        if (!t.started_at) return; // Ilman aloituspäivää ei sijoiteta aikajanalle
+        if (!t.started_at) return; // Ilman aloituspäivää ei mukaan kestopalkkeihin
         const startDay = dayStart(t.started_at);
-        // Loppupäivä: valmistumispäivä jos on, muuten tänään. Inklusiivinen (+1 päivä leveyteen).
+        // Loppupäivä: valmistumispäivä jos on, muuten tänään. Inklusiivinen (+1 päivä kestoon).
         const endDay = t.done_at ? dayStart(t.done_at) : dayStart(new Date().toISOString());
+        const dur = Math.round((Math.max(startDay, endDay) - startDay) / DAY) + 1;
         tl.push({
             id: t.id,
             text: t.text,
             status: t.status,
-            hours: k_subtree(t.id, childrenByParent, byId), // Sama summautunut tuntimäärä kuin tuntikoosteessa (omat + kaikki alitehtävät)
+            hours: k_subtree(t.id, childrenByParent, byId), // Sama summautunut tuntimäärä kuin tuntikoosteessa
             startDay: startDay,
             endDay: Math.max(startDay, endDay),
+            durationDays: dur,
             doneAt: t.done_at ? dayStart(t.done_at) : null // Järjestystä varten — ks. tl.sort alla
         });
-        if (minDay === null || startDay < minDay) minDay = startDay;
-        if (maxDay === null || endDay > maxDay) maxDay = endDay;
     });
 
     // Järjestys: käynnissä olevat ylimpänä (uusin aloitettu ensin), valmiit alempana
@@ -997,52 +993,38 @@ function k_build(tasks) {
             return 0;
         }
         if (a.status === 'in_progress') {
-            return b.startDay - a.startDay; // Suurempi (uudempi) startDay ensin
+            return b.startDay - a.startDay;
         }
         const aDone = a.doneAt !== null ? a.doneAt : a.endDay;
         const bDone = b.doneAt !== null ? b.doneAt : b.endDay;
-        return bDone - aDone; // Suurempi (uudempi) valmistumispäivä ensin
+        return bDone - aDone;
     });
 
     if (tl.length === 0) {
-        html += '<p class="empty-hint">Ei aloitettuja tehtäviä aikajanalle.</p>';
+        html += '<p class="empty-hint">Ei aloitettuja tehtäviä kestopalkkeihin.</p>';
     } else {
-        const spanDays = Math.round((maxDay - minDay) / DAY) + 1; // Päivien lukumäärä (inklusiivinen)
-        const totalWidth = spanDays * DAY_PX;                     // Aikajanan kokonaisleveys pikseleinä
         const fd = function(ts) { const d = new Date(ts), p = function(n){return n<10?'0'+n:n;}; return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'; };
+        const maxDur = tl.reduce(function(m, t) { return Math.max(m, t.durationDays); }, 1);
 
-        // Sisältö kääritään vaakasuunnassa vieritettävään laatikkoon
-        html += '<div class="timeline-scroll"><div class="timeline" data-width="' + totalWidth + '">';
-
-        // Päivämääräotsikot: yksi sarake per päivä
-        html += '<div class="tl-days">';
-        for (let d = 0; d < spanDays; d++) {
-            html += '<div class="tl-day" data-i="' + d + '">' + fd(minDay + d * DAY) + '</div>';
-        }
-        html += '</div>';
-
-        // Tehtävärivit — palkki sijoitetaan pikseleinä (CSP: leveys asetetaan JS:llä DOM:iin)
-        tl.forEach(function(t, i) {
-            const startOffsetDays = Math.round((t.startDay - minDay) / DAY);
-            const durationDays = Math.round((t.endDay - t.startDay) / DAY) + 1; // Inklusiivinen
-            const leftPx  = startOffsetDays * DAY_PX;
-            const widthPx = durationDays * DAY_PX;
-            const label = k_fmtHours(t.hours) + ' h'; // Palkin sisällä vain tunnit
-            const barTip = k_esc(t.text) + '<br>' + fd(t.startDay) + '–' + fd(t.endDay); // Hover: taskin nimi päivämäärävälin yläpuolella
-            const tipCenter = leftPx + Math.round(widthPx / 2); // Vihje keskitetään palkin päälle
-            // .tl-bar:lla on overflow:hidden (rajaa sisällä olevan tuntitekstin), joten teemavihje
-            // ei voi olla sen oma pseudoelementti — se on sen sijaan sisarelementti .tl-track:ssa,
-            // samaa tyyliä kuin toimintonappien [data-tooltip] (ks. tyylitiedoston "10. TOIMINTONAPPIEN TOOLTIP").
-            html += '<div class="tl-item">' +
-                    '<div class="tl-label status-' + k_esc(t.status) + '">' + k_esc(t.text) + '</div>' +
-                    '<div class="tl-track" data-width="' + totalWidth + '">' +
-                    '<div class="tl-bar status-' + k_esc(t.status) + '" data-left="' + leftPx +
-                    '" data-barwidth="' + widthPx +
-                    '"><span class="tl-dur">' + label + '</span></div>' +
-                    '<div class="tl-bar-tip" data-left="' + tipCenter + '">' + barTip + '</div>' +
-                    '</div></div>';
+        // Kestopalkki-lista: jokainen tehtävä omalla rivillään. Ylärivi = nimi + päivämääräväli
+        // + kesto/tunnit. Sen alla palkki (ura + täyttö) jonka pituus kertoo keston suhteessa
+        // pisimpään. Teksti on OMALLA rivillään palkin yläpuolella — palkkiura pysyy puhtaana,
+        // samaan tapaan kuin suunnittelumallissa. Ei aika-akselia eikä vaakascrollia.
+        // Täytön leveys (%) asetetaan DOM:iin JS:llä (data-pct) — CSP-turvallinen, kuten ennenkin.
+        html += '<div class="tl-list">';
+        tl.forEach(function(t) {
+            const pct = Math.max(4, Math.round(t.durationDays / maxDur * 100)); // vähintään 4 % jotta lyhytkin näkyy
+            const durLabel = (t.durationDays === 1 ? '1 pv' : t.durationDays + ' pv') + ' · ' + k_fmtHours(t.hours) + ' h';
+            html += '<div class="tl-row status-' + k_esc(t.status) + '">' +
+                      '<div class="tl-rowtop">' +
+                        '<span class="tl-name">' + k_esc(t.text) + '</span>' +
+                        '<span class="tl-range">' + fd(t.startDay) + '–' + fd(t.endDay) + '</span>' +
+                      '</div>' +
+                      '<div class="tl-meter"><div class="tl-fill" data-pct="' + pct + '"></div></div>' +
+                      '<div class="tl-dur">' + durLabel + '</div>' +
+                    '</div>';
         });
-        html += '</div></div>';
+        html += '</div>';
 
         // Tulostusta varten: sama aikajana yksinkertaisena listana (näkyy vain printissä).
         // Ei palkkeja eikä scrollia — kietoutuu luonnostaan usealle riville/sivulle.
@@ -1067,87 +1049,16 @@ function k_build(tasks) {
         const depth = parseInt(el.getAttribute('data-depth'), 10) || 1;
         el.style.marginLeft = (depth * 18) + 'px';
     });
-    document.querySelectorAll('#koosteContent .timeline, #koosteContent .tl-track').forEach(function(el) {
-        const w = el.getAttribute('data-width');
-        if (w) el.style.width = w + 'px';
+    // Kestopalkin täyttöleveys prosentteina — luetaan data-pct:stä ja asetetaan
+    // el.style.width-kautta (CSP-turvallinen, ei inline-tyyliattribuuttia HTML:ssä).
+    document.querySelectorAll('#koosteContent .tl-fill[data-pct]').forEach(function(el) {
+        el.style.width = (parseInt(el.getAttribute('data-pct'), 10) || 0) + '%';
     });
-    document.querySelectorAll('#koosteContent .tl-days .tl-day').forEach(function(el) {
-        el.style.width = DAY_PX + 'px';
-    });
-    document.querySelectorAll('#koosteContent .tl-bar').forEach(function(bar) {
-        bar.style.left  = bar.getAttribute('data-left') + 'px';
-        bar.style.width = bar.getAttribute('data-barwidth') + 'px';
-    });
-    document.querySelectorAll('#koosteContent .tl-bar-tip').forEach(function(tip) {
-        // Keskitetään palkin päälle, mutta rajataan aikajanan reunojen sisään ettei vihje
-        // leikkaudu näkymättömiin scrollattavan alueen reunalla (ks. .tl-track:n leveys).
-        const center = parseInt(tip.getAttribute('data-left'), 10) || 0;
-        const track = tip.closest('.tl-track');
-        const trackWidth = track ? (parseInt(track.getAttribute('data-width'), 10) || 0) : 0;
-        const halfW = tip.offsetWidth / 2;
-        let left = center;
-        if (trackWidth >= halfW * 2) {
-            // Normaalitapaus: track on leveämpi kuin vihje — rajataan sen sisään kuten ennenkin.
-            left = Math.min(Math.max(center, halfW), trackWidth - halfW);
-        } else if (trackWidth > 0) {
-            // Erikoistapaus: track on kapeampi kuin itse vihjeteksti (lyhyt aikajana,
-            // esim. vain 1-2 päivää). trackWidth-halfW menisi tällöin halfW:n alle ja
-            // kääntäisi yllä olevan rajauksen väärinpäin, jolloin vihje työntyisi
-            // näkymättömiin scrollattavan kehyksen reunalla. Rajataan siksi tässä
-            // tapauksessa näkyvän .timeline-scroll-kehyksen mukaan track:n sijaan.
-            const scrollEl = track.closest('.timeline-scroll');
-            if (scrollEl) {
-                const viewMin = scrollEl.scrollLeft + halfW;
-                const viewMax = Math.max(viewMin, scrollEl.scrollLeft + scrollEl.clientWidth - halfW);
-                left = Math.min(Math.max(center, viewMin), viewMax);
-            }
-        }
-        tip.style.left = left + 'px';
-    });
-
-    // Vaakavieritys hiirellä tarttumalla ja vetämällä (Macin trackpad-vieritys toimii jo
-    // natiivisti, tämä on sille lisäys hiirikäyttäjiä/Firefoxia varten, ei korvaa sitä).
-    // Edellisen avauskerran kuuntelijat puretaan ensin, koska k_build luo aikajanan
-    // DOM:iin uutena joka kerta kun kooste avataan.
-    if (tlDragAbort) tlDragAbort.abort();
-    const timelineScrollEl = document.querySelector('#koosteContent .timeline-scroll');
-    if (timelineScrollEl) {
-        tlDragAbort = new AbortController();
-        const signal = tlDragAbort.signal;
-        let tlDragging = false;
-        let tlStartX = 0;
-        let tlStartScrollLeft = 0;
-        timelineScrollEl.addEventListener('mousedown', function(e) {
-            tlDragging = true;
-            tlStartX = e.pageX;
-            tlStartScrollLeft = timelineScrollEl.scrollLeft;
-            timelineScrollEl.classList.add('tl-dragging');
-            tlDidDrag = false; // Nollataan jotta edellinen veto ei estä myöhempää aitoa taustaklikkausta
-        }, { signal: signal });
-        timelineScrollEl.addEventListener('dragstart', function(e) {
-            e.preventDefault();
-        }, { signal: signal });
-        window.addEventListener('mousemove', function(e) {
-            if (!tlDragging) return;
-            e.preventDefault();
-            const newScrollLeft = tlStartScrollLeft - (e.pageX - tlStartX);
-            if (newScrollLeft !== timelineScrollEl.scrollLeft) {
-                timelineScrollEl.scrollLeft = newScrollLeft;
-                tlDidDrag = true; // Aikajana liikkui oikeasti — ei pelkkä mousedown/click
-            }
-        }, { signal: signal });
-        window.addEventListener('mouseup', function() {
-            if (!tlDragging) return;
-            tlDragging = false;
-            timelineScrollEl.classList.remove('tl-dragging');
-        }, { signal: signal });
-    }
 
     return; // k_build päättyy tähän — sisältö on jo asetettu
 }
 
 async function openKooste() {
-    tlDidDrag = false; // Varmistus: ei jää roikkumaan edellisestä kerrasta jos modal suljettiin muuten kuin taustaklikkauksella
     const content = document.getElementById('koosteContent');
     content.innerHTML = '<p class="empty-hint">Ladataan…</p>';
 
@@ -1201,13 +1112,7 @@ function setupKoosteModal() {
     document.getElementById('koosteCancel').addEventListener('click', closeKooste);
     const printBtn = document.getElementById('koostePrint');
     if (printBtn) printBtn.addEventListener('click', function() { window.print(); }); // Selaimen tulostus → voi tallentaa PDF:ksi
-    overlay.addEventListener('click', function(e) {
-        if (e.target !== overlay) return;
-        // Jos hiiri päästettiin ylös taustan päällä kesken aikajanan vedon (veto meni
-        // modalin reunan yli), tämä klikkaus ei saa sulkea modalia — vain nollataan lippu.
-        if (tlDidDrag) { tlDidDrag = false; return; }
-        closeKooste();
-    });
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) closeKooste(); });
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' && overlay.classList.contains('open')) closeKooste();
     });

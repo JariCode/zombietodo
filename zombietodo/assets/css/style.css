@@ -1591,7 +1591,7 @@ h1.admin-title {
 /* =========================================
    TEEMOITETTU SCROLLBAR — kaikki loput scrollaavat alueet (admin-taulukot,
    muokkausmodal, legal-modal). Sama tumma verenpunainen tyyli kuin koostemodalin
-   .modal-wide .modal-body:llä ja aikajanan .timeline-scroll:lla — nekin ovat jo
+   .modal-wide .modal-body:llä — se on jo
    valmiiksi teemoitettuja omilla säännöillään, ei toistettu tähän.
 ========================================= */
 html,
@@ -2781,129 +2781,80 @@ body::-webkit-scrollbar-thumb:hover,
 .kooste-subname { color: #ddbbbb; min-width: 0; word-break: break-word; }
 .kooste-subhours { color: #cc8833; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
 
-/* Aikajana — vaakasuunnassa vieritettävä päiväruudukko */
-.timeline-scroll {
-    overflow-x: auto;              /* Vaakascroll kun aikajana on modalia leveämpi */
-    background: rgba(30, 0, 0, 0.6);
-    border: 1px solid #440000;     /* Sama tumma reunus kuin admin-sivun scrollaavilla alueilla */
-    padding: 12px;
-    /* Firefox: ohut teemaan sopiva scrollbar */
-    scrollbar-width: thin;
-    scrollbar-color: #990000 rgba(0, 0, 0, 0.5);
-    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="8" y="17" width="17" height="11" rx="5" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><rect x="9" y="10" width="3" height="9" rx="1.5" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><rect x="13" y="7" width="3" height="12" rx="1.5" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><rect x="17" y="5" width="3" height="14" rx="1.5" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><rect x="21" y="7" width="3" height="12" rx="1.5" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><rect x="5" y="18" width="4" height="9" rx="2" transform="rotate(-25 7 22)" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/></svg>') 16 16, grab;
-}
-/* Hiiri pohjassa vedon aikana — luokka lisätään/poistetaan JS:llä (tasks.js) */
-.timeline-scroll.tl-dragging {
-    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="8" y="12" width="17" height="16" rx="6" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><rect x="5" y="17" width="6" height="7" rx="2.5" fill="%236a8f3c" stroke="%232d3d1a" stroke-width="1"/><path d="M13 12 L13 16 M17 11 L17 16 M21 12 L21 16" stroke="%232d3d1a" stroke-width="1" stroke-linecap="round" fill="none"/></svg>') 16 16, grabbing;
-    user-select: none;             /* Estää tekstin maalautumisen vedon aikana */
-}
-/* Webkit-selaimet (Chrome, Edge, Safari): tumma verenpunainen scrollbar */
-.timeline-scroll::-webkit-scrollbar {
-    height: 12px;
-}
-.timeline-scroll::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.5);
-    border: 1px solid #440000;
-}
-.timeline-scroll::-webkit-scrollbar-thumb {
-    background: linear-gradient(90deg, #990000, #660000);
-    border: 1px solid #440000;
-}
-.timeline-scroll::-webkit-scrollbar-thumb:hover {
-    background: linear-gradient(90deg, #cc0000, #880000);
-}
-.timeline { position: relative; min-width: 100%; }
+/* Kestopalkit — lista jossa jokainen aloitettu tehtävä omalla rivillään.
+   Ylärivi: nimi + päivämääräväli. Sen alla palkki: ura (.tl-meter) jonka sisällä
+   värillinen täyttö (.tl-fill), pituus suhteessa pisimpään kestoon. Alla kesto/tunnit.
+   Täytön leveys (%) asetetaan JS:llä el.style.width-kautta (CSP-turvallinen). */
+.tl-list { margin-bottom: 6px; }
 
-/* Päivämääräotsikot — yksi sarake per päivä, tumma teemapohja */
-.tl-days {
+.tl-row {
+    background: rgba(30, 0, 0, 0.7);
+    border: 1px solid #660000;
+    border-left: 4px solid #bb3333;      /* Statusväri — alla vaihto */
+    padding: 9px 12px;
+    margin-bottom: 6px;
+}
+.tl-row.status-not_started { border-left-color: #bb3333; }
+.tl-row.status-in_progress { border-left-color: #cc8833; }
+.tl-row.status-done        { border-left-color: #55aa55; }
+
+.tl-rowtop {
     display: flex;
-    margin-bottom: 10px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid #440000;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
 }
-.tl-day {
-    flex: 0 0 auto;               /* Kiinteä leveys (asetetaan JS:llä) */
-    color: #cc8888;
-    font-family: 'Courier New', monospace;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-align: center;
-    padding: 5px 0;
-    border-left: 1px solid rgba(120, 0, 0, 0.5); /* Pystyviiva jokaisen päivän kohdalle */
-    box-sizing: border-box;
-}
-.tl-day:first-child { border-left: none; }
-
-.tl-item { margin-bottom: 14px; }
-
-/* Tehtävän nimi otsikkona palkin yläpuolella — statuksen mukainen värikorostus */
-.tl-label {
-    display: inline-block;
+.tl-name {
+    color: #ffdddd;
     font-family: Impact, sans-serif;
     font-size: 1rem;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #ffdddd;
-    padding: 3px 12px;
-    margin-bottom: 5px;
-    border-left: 4px solid #660000;
-    background: linear-gradient(90deg, rgba(60,0,0,0.7), transparent);
     text-shadow: 1px 1px 2px black;
+    min-width: 0;
+    word-break: break-word;
 }
-.tl-label.status-not_started { border-left-color: #bb3333; color: #ffbbbb; }
-.tl-label.status-in_progress { border-left-color: #cc8833; color: #ffcc99; }
-.tl-label.status-done        { border-left-color: #55aa55; color: #bbeebb; }
-
-.tl-track {
-    position: relative;
-    height: 26px;
-    background: rgba(0, 0, 0, 0.5);
-    border: 1px solid #440000;
-    /* Pystyviivat taustalle päivävälein — sama 60px kuin DAY_PX JS:ssä */
-    background-image: repeating-linear-gradient(90deg, transparent 0, transparent 59px, rgba(102,0,0,0.4) 59px, rgba(102,0,0,0.4) 60px);
-    box-sizing: border-box;
-}
-.tl-bar { position: absolute; top: 0; height: 100%; display: flex; align-items: center; min-width: 2px; box-sizing: border-box; overflow: hidden; }
-.tl-bar.status-in_progress { background: linear-gradient(90deg, #cc8833, #aa6622); }
-.tl-bar.status-done        { background: linear-gradient(90deg, #55aa55, #338833); }
-.tl-bar.status-not_started { background: linear-gradient(90deg, #bb3333, #992222); }
-.tl-dur { color: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 0.78rem; font-weight: 600; padding: 0 8px; white-space: nowrap; text-shadow: 1px 1px 2px black; }
-
-/* Aikajanapalkin hoverin päivämäärävihje — sama teema kuin toimintonappien [data-tooltip]
-   (ks. "10. TOIMINTONAPPIEN TOOLTIP"). Oma elementti .tl-bar:in vieressä eikä sen pseudoelementti,
-   koska .tl-bar:lla on overflow:hidden joka rajaisi vihjeen näkymättömiin. */
-.tl-bar-tip {
-    position: absolute;
-    bottom: 100%;
-    transform: translateX(-50%) translateY(-2px);
-    margin-bottom: 2px;
-    background: #1a0000;
-    color: #ffdddd;
-    border: 1px solid #990000;
-    padding: 4px 8px;
+.tl-range {
+    color: #cc8888;
     font-family: 'Courier New', monospace;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     font-weight: 700;
     white-space: nowrap;
-    border-radius: 3px;
-    box-shadow: 0 0 10px rgba(150, 0, 0, 0.6);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.12s ease-out, transform 0.12s ease-out;
-    z-index: 50;
+    flex-shrink: 0;
 }
-.tl-bar-tip::before {
-    content: '';
+
+/* Palkkiura — kiinteä korkeus, suhteellinen jotta täyttö asettuu sen sisään.
+   Sama idea kuin vanhan aikajanan .tl-track:lla. Ura on PUHDAS: ei tekstiä
+   sisällä, joten täyttö näkyy aina. */
+.tl-meter {
+    position: relative;
+    height: 22px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid #440000;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+.tl-fill {
     position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%) translateY(-2px);
-    border: 5px solid transparent;
-    border-top-color: #990000;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 0;                            /* JS asettaa todellisen leveyden (%) */
+    min-width: 3px;                      /* lyhyinkin näkyy */
 }
-.tl-bar:hover + .tl-bar-tip {
-    opacity: 1;
-    transform: translateX(-50%) translateY(-6px);
+.tl-row.status-not_started .tl-fill { background: linear-gradient(90deg, #bb3333, #992222); }
+.tl-row.status-in_progress .tl-fill { background: linear-gradient(90deg, #cc8833, #aa6622); }
+.tl-row.status-done        .tl-fill { background: linear-gradient(90deg, #55aa55, #338833); }
+
+/* Kesto + tunnit palkin alla omalla rivillään */
+.tl-dur {
+    margin-top: 4px;
+    color: #ddbbbb;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-shadow: 1px 1px 2px black;
 }
 
 @media (max-width: 600px) {
@@ -3055,7 +3006,7 @@ body::-webkit-scrollbar-thumb:hover,
 
     /* Aikajana: näytön scrollattava piiloon, print-lista näkyviin.
        Print-lista käyttää samoja teemavärejä kuin muukin kooste. */
-    .timeline-scroll { display: none !important; }
+    .tl-list { display: none !important; }
     .timeline-print { display: block !important; }
     .tlp-row {
         border: 1px solid #660000;
