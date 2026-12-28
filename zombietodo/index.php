@@ -197,13 +197,13 @@ if ($apiKey !== '') { // Tehdään API-kutsu vain jos avain on asetettu .env-tie
         </div>
         <div class="legal-body">
 
-            <p><small>Päivitetty viimeksi: 15.6.2026</small></p>
+            <p><small>Päivitetty viimeksi: 28.12.2026</small></p>
 
             <h3>1. YLEISTÄ</h3>
             <p>Zombie To-Do -palvelun käyttö edellyttää näiden käyttöehtojen hyväksymistä. Palvelun käyttäminen tarkoittaa, että käyttäjä sitoutuu noudattamaan näitä ehtoja.</p>
 
             <h3>2. KÄYTTÄJÄTILI</h3>
-            <p>Käyttäjän tulee olla vähintään 13-vuotias (tietosuojalaki 1050/2018 § 5). Käyttäjän tulee rekisteröityä luodakseen henkilökohtaisen käyttäjätilin. Käyttäjätunnus ja salasana ovat henkilökohtaisia, eikä niitä tule luovuttaa muille. Käyttäjä vastaa kaikesta tilinsä kautta tapahtuvasta toiminnasta ja pitää tietonsa ajantasaisina profiilisivun kautta.</p>
+            <p>Käyttäjän tulee olla vähintään 18-vuotias. Käyttäjän tulee rekisteröityä luodakseen henkilökohtaisen käyttäjätilin. Käyttäjätunnus ja salasana ovat henkilökohtaisia, eikä niitä tule luovuttaa muille. Käyttäjä vastaa kaikesta tilinsä kautta tapahtuvasta toiminnasta ja pitää tietonsa ajantasaisina profiilisivun kautta.</p>
 
             <h3>3. SISÄLLÖN KÄYTTÖ</h3>
             <p>Käyttäjä omistaa itse luomansa sisällön (tehtävät ja merkinnät) ja saa vapaasti kopioida, viedä tai käyttää sitä haluamallaan tavalla. Palvelun ulkoasu, koodi ja muu sovelluksen oma sisältö on suojattu tekijänoikeuksin, eikä niitä saa kopioida tai hyödyntää kaupallisesti ilman lupaa.</p>
@@ -256,7 +256,7 @@ if ($apiKey !== '') { // Tehdään API-kutsu vain jos avain on asetettu .env-tie
             <h3>3. KÄSITTELYN TARKOITUS JA OIKEUSPERUSTE</h3>
             <p>Henkilötietoja käsitellään Zombie To-Do -palvelun tarjoamiseksi, käyttäjien tunnistamiseksi, kirjautumisen mahdollistamiseksi sekä palvelun turvallisuuden varmistamiseksi.</p>
             <p>Käsittely perustuu EU:n yleisen tietosuoja-asetuksen artiklan 6(1)(b) mukaiseen sopimuksen täytäntöönpanoon, joka syntyy käyttäjän rekisteröityessä palveluun. Lokitietojen käsittely perustuu artiklan 6(1)(f) mukaiseen oikeutettuun etuun palvelun turvallisuuden varmistamiseksi.</p>
-            <p>Palvelu on tarkoitettu vähintään 13-vuotiaille käyttäjille (tietosuojalaki 1050/2018 § 5).</p>
+            <p>Palvelu on tarkoitettu vähintään 18-vuotiaille käyttäjille.</p>
             <p>IP-osoitetta käytetään myös automaattisten rekisteröitymisten ja salasanan palautuspyyntöjen rajoittamiseen.</p>
 
             <h3>4. KÄSITELTÄVÄT HENKILÖTIEDOT</h3>
