@@ -200,6 +200,15 @@ h1 {
     box-sizing: border-box;
 }
 
+/* Hunajapurkkikenttä — siirretään näkymättömiin. Ei display: none, koska osa boteista tunnistaa sen */
+.form-extra {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
 /* Rekisteröidy ja kirjaudu -napit */
 .auth-box button {
     width: 100%;

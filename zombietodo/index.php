@@ -17,6 +17,12 @@ $form_email       = $_SESSION['form_email']       ?? ''; // Sähköposti palaute
 $form_login_email = $_SESSION['form_login_email'] ?? ''; // Sähköposti palautetaan kirjautumiskenttään virheen jälkeen
 unset($_SESSION['form_username'], $_SESSION['form_email'], $_SESSION['form_login_email']); // Poistetaan sessiosta heti ettei näy enää seuraavalla latauksella
 
+// Bottisuojaus: tallennetaan aika jolloin lomake avattiin ensimmäisen kerran. actions.php hylkää liian nopean rekisteröitymisen
+// Aikaa ei nollata uudella latauksella, jotta virheen korjaava käyttäjä ei joudu odottamaan uudelleen
+if (!isset($_SESSION['register_form_opened'])) {
+    $_SESSION['register_form_opened'] = time();
+}
+
 // ===========================================================
 // HORROR QUOTE API
 // ===========================================================
@@ -124,6 +130,11 @@ if ($apiKey !== '') { // Tehdään API-kutsu vain jos avain on asetettu .env-tie
             <form method="POST" action="app/actions.php" autocomplete="off" data-loading>
                 <input type="hidden" name="action" value="register"> <!-- Toiminto POST-datana URL:n sijaan -->
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>"> <!-- CSRF-suojaus. Estää lomakkeen väärennöksen ulkopuoliselta sivulta -->
+                <!-- Hunajapurkki botteja varten. Piilotettu style.css:ssä, ihminen ei näe kenttää. Jos kentässä on tekstiä, tiliä ei luoda -->
+                <div class="form-extra" aria-hidden="true">
+                    <label for="registerWebsite">Jätä tämä kenttä tyhjäksi</label>
+                    <input type="text" id="registerWebsite" name="website" value="" tabindex="-1" autocomplete="off">
+                </div>
                 <label>Käyttäjänimi</label>
                 <input type="text" name="username" value="<?= htmlspecialchars($form_username) ?>" placeholder="ZombieMaster91" required minlength="3" maxlength="30" autocomplete="off"> <!-- Arvo palautetaan kentälle virheen jälkeen. Min 3, max 30 merkkiä -->
                 <label>Sähköposti</label>
@@ -234,7 +245,7 @@ if ($apiKey !== '') { // Tehdään API-kutsu vain jos avain on asetettu .env-tie
             <button class="legal-close" aria-label="Sulje">✕</button>
         </div>
         <div class="legal-body">
-            <p><small>Päivitetty viimeksi: 15.6.2026</small></p>
+            <p><small>Päivitetty viimeksi: 28.12.2026</small></p>
 
             <h3>1. REKISTERINPITÄJÄ</h3>
             <p>JariCode<br>Sähköposti: jaricode@elisanet.fi<br>Kotisivu: <a href="https://jaricode.fi" target="_blank" rel="noopener">jaricode.fi</a></p>
@@ -246,6 +257,7 @@ if ($apiKey !== '') { // Tehdään API-kutsu vain jos avain on asetettu .env-tie
             <p>Henkilötietoja käsitellään Zombie To-Do -palvelun tarjoamiseksi, käyttäjien tunnistamiseksi, kirjautumisen mahdollistamiseksi sekä palvelun turvallisuuden varmistamiseksi.</p>
             <p>Käsittely perustuu EU:n yleisen tietosuoja-asetuksen artiklan 6(1)(b) mukaiseen sopimuksen täytäntöönpanoon, joka syntyy käyttäjän rekisteröityessä palveluun. Lokitietojen käsittely perustuu artiklan 6(1)(f) mukaiseen oikeutettuun etuun palvelun turvallisuuden varmistamiseksi.</p>
             <p>Palvelu on tarkoitettu vähintään 13-vuotiaille käyttäjille (tietosuojalaki 1050/2018 § 5).</p>
+            <p>IP-osoitetta käytetään myös automaattisten rekisteröitymisten ja salasanan palautuspyyntöjen rajoittamiseen.</p>
 
             <h3>4. KÄSITELTÄVÄT HENKILÖTIEDOT</h3>
             <p>
@@ -295,7 +307,7 @@ if ($apiKey !== '') { // Tehdään API-kutsu vain jos avain on asetettu .env-tie
             <p>Käyttäjä voi tarkastella, muokata ja poistaa omat tietonsa itse palvelun profiilisivulla. Muut pyynnöt käsitellään sähköpostitse, ja niihin vastataan kuukauden kuluessa.</p>
 
             <h3>10. AUTOMAATTINEN PÄÄTÖKSENTEKO</h3>
-            <p>Palvelu ei käytä henkilötietojen automaattista käsittelyä tai profilointia päätöksentekoon, jolla olisi vaikutuksia käyttäjään.</p>
+            <p>Palvelu ei käytä henkilötietojen automaattista käsittelyä tai profilointia päätöksentekoon, jolla olisi vaikutuksia käyttäjään. Palvelu voi kuitenkin väärinkäytösten estämiseksi rajoittaa automaattisesti ja tilapäisesti rekisteröitymistä, kirjautumista ja salasanan palautuspyyntöjä.</p>
 
             <h3>11. TIETOPYYNNÖT JA HENKILÖLLISYYDEN VARMISTUS</h3>
             <p>Tietopyynnöt lähetetään sähköpostitse osoitteeseen jaricode@elisanet.fi. Pyynnössä tulee mainita käyttäjänimi ja rekisteröity sähköpostiosoite. Henkilöllisyys varmistetaan tarkistamalla, että annetut tiedot täsmäävät tietokannan tietoihin.</p>

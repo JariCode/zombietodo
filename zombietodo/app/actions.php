@@ -28,6 +28,13 @@ require_once $cfgDir . '/session-config.php'; // Istuntoasetukset ENSIN
 require_once $cfgDir . '/db.php';             // Tietokantayhteys
 
 // ===========================================================
+// REKISTERÖINNIN BOTTISUOJAUKSEN RAJAT
+// Määritellään ennen reititystä, koska reititys kutsuu funktioita heti
+// ===========================================================
+const REGISTER_MIN_SECONDS  = 3; // Nopeammin lähetetty lomake hylätään
+const REGISTER_MAX_PER_HOUR = 3; // Montako tiliä samasta IP-osoitteesta voi luoda tunnissa
+
+// ===========================================================
 // TOIMINNON REITITYS
 // ===========================================================
 // Luetaan mitä toimintoa pyydetään
@@ -102,6 +109,43 @@ function handleRegister() {
     $password         = $_POST['password']              ?? ''; // Salasanaa ei trimmata. Välilyönti voi olla tarkoituksellinen
     $password_confirm = $_POST['password_confirm']      ?? ''; // Salasanan toisto vahvistusta varten
     $terms            = $_POST['terms']                 ?? ''; // Käyttöehtojen ja tietosuojaselosteen hyväksyntä
+
+    // BOTTISUOJAUS 1 — hunajapurkki: ihminen ei näe website-kenttää, joten sen pitää olla tyhjä
+    if (($_POST['website'] ?? '') !== '') {
+        saveFormData($username, $email); // Tallennetaan kentät siltä varalta että selain täytti kentän ihmisen puolesta
+        $_SESSION['error'] = 'Rekisteröinti ei onnistunut. Yritä uudelleen.'; // Ei kerrota syytä botille
+        header('Location: ../index.php');
+        exit;
+    }
+
+    // BOTTISUOJAUS 2 — aikaraja: lomakkeen avaamisesta pitää olla kulunut vähintään REGISTER_MIN_SECONDS
+    $formOpened = $_SESSION['register_form_opened'] ?? null; // index.php tallentaa ajan. Null jos etusivua ei ole avattu
+    if ($formOpened === null || time() - $formOpened < REGISTER_MIN_SECONDS) {
+        saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
+        $_SESSION['error'] = 'Lomake lähetettiin liian nopeasti. Odota hetki ja yritä uudelleen.';
+        header('Location: ../index.php');
+        exit;
+    }
+
+    // BOTTISUOJAUS 3 — yritysraja: lasketaan montako tiliä samasta IP:stä on luotu viimeisen tunnin aikana
+    $ip = $_SERVER['REMOTE_ADDR'] ?? null; // Käytetään myös lokituksessa alempana
+    $stmt = $conn->prepare(
+        "SELECT COUNT(*) AS cnt FROM logs
+         WHERE event = 'register'
+         AND ip_address = ?
+         AND timestamp > (NOW() - INTERVAL 1 HOUR)"
+    );
+    $stmt->bind_param('s', $ip);
+    $stmt->execute();
+    $registrations = $stmt->get_result()->fetch_assoc()['cnt'];
+    $stmt->close();
+
+    if ($registrations >= REGISTER_MAX_PER_HOUR) {
+        saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
+        $_SESSION['error'] = 'Liian monta rekisteröitymistä. Yritä myöhemmin uudelleen.';
+        header('Location: ../index.php');
+        exit;
+    }
 
     // Tarkistetaan että kaikki kentät on täytetty
     if (empty($username) || empty($email) || empty($password) || empty($password_confirm)) {
@@ -248,7 +292,6 @@ function handleRegister() {
 
      // Kirjataan tapahtuma lokiin
     $stmt = $conn->prepare("INSERT INTO logs (user_id, username, event, ip_address) VALUES (?, ?, 'register', ?)");
-    $ip = $_SERVER['REMOTE_ADDR'] ?? null;
     $stmt->bind_param('iss', $newId, $username, $ip); // $newId koska juuri luotu käyttäjä
     $stmt->execute();
     $stmt->close();
