@@ -11,25 +11,10 @@ $cfgDir = is_dir(dirname(__DIR__) . '/zombie-config')
 require_once $cfgDir . '/session-config.php'; // Istuntoasetukset ENSIN
 require_once $cfgDir . '/db.php';             // Tietokantayhteys
 
-// Luetaan token URL:sta
-$token = $_GET['token'] ?? '';
-
-// Tarkistetaan token: olemassa, ei vanhentunut
-$validToken = false;
-$tokenUserId = null;
-
-if ($token !== '') {
-    $stmt = $conn->prepare('SELECT user_id, expires_at FROM password_resets WHERE token = ?');
-    $stmt->bind_param('s', $token);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if ($row && strtotime($row['expires_at']) > time()) {
-        $validToken = true;          // Token kelpaa
-        $tokenUserId = $row['user_id'];
-    }
-}
+// Palautuskoodi on linkin #-osassa (reset-password.php#token=KOODI), joten se ei tule palvelimelle
+// sivua avattaessa. reset-password.js lisää sen lomakkeeseen, ja actions.php tarkistaa sen.
+$resetRejected = !empty($_SESSION['reset_rejected']); // Palvelin hylkäsi koodin — ei näytetä lomaketta uudelleen
+unset($_SESSION['reset_rejected']);
 
 // Haetaan mahdollinen virhe/onnistumisviesti sessiosta (lomakkeen lähetyksen jälkeen)
 $resetError   = $_SESSION['reset_error']   ?? '';
@@ -47,7 +32,7 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
+<body<?= $resetRejected ? ' data-reset-rejected="1"' : '' ?>>
     <!-- Veriantimaatio -->
     <div class="blood"></div>
 
@@ -64,14 +49,13 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
             <div class="auth-success"><?= htmlspecialchars($resetSuccess) ?></div>
         <?php endif; ?>
 
-        <?php if ($validToken): ?>
-            <!-- Token kelpaa — näytetään salasanan vaihtolomake -->
-            <div class="auth-box">
+        <!-- Salasanan vaihtolomake. Piilossa kunnes reset-password.js löytää koodin linkistä. Koodi tarkistetaan aina palvelimella -->
+            <div class="auth-box" id="resetBox" hidden>
                 <h2 class="auth-title">Aseta uusi salasana</h2>
                 <form method="POST" action="app/actions.php" autocomplete="off" data-loading>
                     <input type="hidden" name="action" value="complete_password_reset">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="token" id="resetToken" value=""> <!-- reset-password.js täyttää -->
 
                     <label>Uusi salasana</label>
                     <div class="password-field">
@@ -88,18 +72,17 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
                     <button type="submit">Vaihda salasana 🔑</button>
                 </form>
             </div>
-        <?php else: ?>
-            <!-- Token ei kelpaa tai puuttuu -->
-            <div class="auth-box reset-invalid">
+            <!-- Koodi ei kelpaa tai puuttuu -->
+            <div class="auth-box reset-invalid" id="resetNotice">
                 <div class="reset-invalid-icon">🧟</div>
                 <h2 class="auth-title">Linkki ei kelpaa</h2>
                 <p>Palautuslinkki on vanhentunut tai jo käytetty.</p>
                 <p>Voit pyytää uuden linkin kirjautumissivulta.</p>
                 <a href="index.php" class="reset-back-btn">↩ Takaisin kirjautumiseen</a>
             </div>
-        <?php endif; ?>
     </div>
 <!-- JavaScript -->
     <script src="assets/js/ui.js"></script>
+    <script src="assets/js/reset-password.js"></script>
 </body>
 </html>

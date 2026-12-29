@@ -33,6 +33,8 @@ require_once $cfgDir . '/db.php';             // Tietokantayhteys
 // ===========================================================
 const REGISTER_MIN_SECONDS  = 3; // Nopeammin lähetetty lomake hylätään
 const REGISTER_MAX_PER_HOUR = 3; // Montako tiliä samasta IP-osoitteesta voi luoda tunnissa
+const INVITE_MAX_FAILURES   = 10; // Montako epäonnistunutta kutsuyritystä samasta IP-osoitteesta sallitaan 15 minuutissa
+const LOGIN_MAX_FAILURES    = 10; // Montako epäonnistunutta kirjautumista samasta IP-osoitteesta sallitaan 15 minuutissa
 
 // ===========================================================
 // TOIMINNON REITITYS
@@ -62,6 +64,8 @@ switch ($action) { // switch on kuin monta if-else:ä peräkkäin — siistimpi 
     case 'admin_change_role': handleAdminChangeRole(); break; // Admin vaihtaa käyttäjän roolin
     case 'admin_delete_user': handleAdminDeleteUser(); break; // Admin poistaa käyttäjän tilin
     case 'admin_toggle_lock': handleAdminToggleLock(); break; // Admin lukitsee tai avaa käyttäjän tilin
+    case 'admin_create_invite': handleAdminCreateInvite(); break; // Admin lähettää kutsun sähköpostilla
+    case 'admin_revoke_invite': handleAdminRevokeInvite(); break; // Admin peruu avoimen kutsun
     case 'request_password_reset': handleRequestPasswordReset(); break; // Käyttäjä pyytää palautuslinkkiä etusivulta
     case 'complete_password_reset': handleCompletePasswordReset(); break; // Käyttäjä asettaa uuden salasanan linkistä
     case 'set_operation':    handleSetOperation();    break; // Vaihdetaan aktiivinen operaatio (sessioon)
@@ -83,7 +87,46 @@ function saveFormData($username, $email) {
 }
 
 // ===========================================================
-// REKISTERÖINTI
+// APUFUNKTIOT — IP-KOHTAISET YRITYSRAJAT
+// ===========================================================
+// Laskee montako kertaa tapahtuma on kirjattu samasta IP:stä viimeisen 15 minuutin aikana
+function countRecentEvents($event, $ip) {
+    global $conn;
+    $stmt = $conn->prepare(
+        "SELECT COUNT(*) AS cnt FROM logs
+         WHERE event = ?
+         AND ip_address = ?
+         AND timestamp > (NOW() - INTERVAL 15 MINUTE)"
+    );
+    $stmt->bind_param('ss', $event, $ip);
+    $stmt->execute();
+    $count = (int) $stmt->get_result()->fetch_assoc()['cnt'];
+    $stmt->close();
+    return $count;
+}
+
+// Kirjaa epäonnistuneen yrityksen lokiin. $user = null jos käyttäjää ei tunnistettu
+function logFailure($event, $ip, $user = null) {
+    global $conn;
+    $userId   = $user['id'] ?? null;
+    $username = $user['username'] ?? 'Tuntematon käyttäjä';
+    $stmt = $conn->prepare('INSERT INTO logs (user_id, username, event, ip_address) VALUES (?, ?, ?, ?)');
+    $stmt->bind_param('isss', $userId, $username, $event, $ip);
+    $stmt->execute();
+    $stmt->close();
+}
+
+// Hylkää kutsun. Sama viesti aina: puuttuva, väärä, vanhentunut, peruttu ja käytetty kutsu
+function rejectInvite($ip) {
+    logFailure('invite_failed', $ip);
+    $_SESSION['invite_rejected'] = true; // rekisteroidy.js unohtaa koodin
+    $_SESSION['error'] = 'Kutsu ei ole voimassa';
+    header('Location: ../rekisteroidy.php');
+    exit;
+}
+
+// ===========================================================
+// REKISTERÖINTI — vain kutsulla
 // ===========================================================
 function handleRegister() {
     global $conn; // Otetaan tietokantayhteys käyttöön. global-sana tarkoittaa että $conn viittaa siihen samaan $conn-muuttujaan joka on määritetty db.php:ssä
@@ -99,7 +142,7 @@ function handleRegister() {
     if (!verifyCSRFToken($_POST['csrf_token'] ?? '')) { // ?? '' tarkoittaa: jos token puuttuu kokonaan, käytä tyhjää merkkijonoa
         http_response_code(403); // 403 = Forbidden — pääsy kielletty
         $_SESSION['error'] = 'Turvallisuusvirhe. Yritä uudelleen.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -109,21 +152,23 @@ function handleRegister() {
     $password         = $_POST['password']              ?? ''; // Salasanaa ei trimmata. Välilyönti voi olla tarkoituksellinen
     $password_confirm = $_POST['password_confirm']      ?? ''; // Salasanan toisto vahvistusta varten
     $terms            = $_POST['terms']                 ?? ''; // Käyttöehtojen ja tietosuojaselosteen hyväksyntä
+    $invite           = $_POST['invite']                ?? ''; // Kutsukoodi — rekisteroidy.js lukee sen linkistä
+    $inviteHash       = hash('sha256', is_string($invite) ? $invite : ''); // Tietokannassa on vain tiiviste
 
     // BOTTISUOJAUS 1 — hunajapurkki: ihminen ei näe website-kenttää, joten sen pitää olla tyhjä
     if (($_POST['website'] ?? '') !== '') {
         saveFormData($username, $email); // Tallennetaan kentät siltä varalta että selain täytti kentän ihmisen puolesta
         $_SESSION['error'] = 'Rekisteröinti ei onnistunut. Yritä uudelleen.'; // Ei kerrota syytä botille
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
     // BOTTISUOJAUS 2 — aikaraja: lomakkeen avaamisesta pitää olla kulunut vähintään REGISTER_MIN_SECONDS
-    $formOpened = $_SESSION['register_form_opened'] ?? null; // index.php tallentaa ajan. Null jos etusivua ei ole avattu
+    $formOpened = $_SESSION['register_form_opened'] ?? null; // rekisteroidy.php tallentaa ajan. Null jos sivua ei ole avattu
     if ($formOpened === null || time() - $formOpened < REGISTER_MIN_SECONDS) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Lomake lähetettiin liian nopeasti. Odota hetki ja yritä uudelleen.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -143,15 +188,35 @@ function handleRegister() {
     if ($registrations >= REGISTER_MAX_PER_HOUR) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Liian monta rekisteröitymistä. Yritä myöhemmin uudelleen.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
+    }
+
+    // YRITYSRAJA — liian monta epäonnistunutta kutsua samasta IP:stä
+    if (countRecentEvents('invite_failed', $ip) >= INVITE_MAX_FAILURES) {
+        saveFormData($username, $email);
+        $_SESSION['error'] = 'Liian monta yritystä. Yritä myöhemmin uudelleen.';
+        header('Location: ../rekisteroidy.php');
+        exit;
+    }
+
+    // KUTSU — tarkistetaan ennen muita tietoja, jottei ilman kutsua voi selvittää mitkä tunnukset ovat käytössä
+    // Lopullinen tarkistus tehdään alempana samassa transaktiossa tilin luonnin kanssa
+    $stmt = $conn->prepare('SELECT id FROM invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()');
+    $stmt->bind_param('s', $inviteHash);
+    $stmt->execute();
+    $inviteRow = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$inviteRow) {
+        rejectInvite($ip);
     }
 
     // Tarkistetaan että kaikki kentät on täytetty
     if (empty($username) || empty($email) || empty($password) || empty($password_confirm)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Täytä kaikki kentät.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -159,7 +224,7 @@ function handleRegister() {
     if (empty($terms)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Sinun täytyy hyväksyä käyttöehdot ja tietosuojaseloste ennen rekisteröitymistä.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -167,7 +232,7 @@ function handleRegister() {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Virheellinen sähköpostiosoite.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -175,7 +240,7 @@ function handleRegister() {
     if (strlen($username) < 3 || strlen($username) > 30) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Käyttäjänimen pituuden pitää olla 3–30 merkkiä.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -184,7 +249,7 @@ function handleRegister() {
     if (!preg_match('/^[a-zA-Z0-9_äöåÄÖÅ-]+$/u', $username)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Käyttäjänimessä on kiellettyjä merkkejä. Sallittu: kirjaimet, numerot, - ja _';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -192,7 +257,7 @@ function handleRegister() {
     if (strlen($password) < 10) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Salasanan pitää olla vähintään 10 merkkiä.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -200,7 +265,7 @@ function handleRegister() {
     if (!preg_match('/[A-ZÄÖÅ]/u', $password)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Salasanassa pitää olla vähintään yksi iso kirjain.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -208,7 +273,7 @@ function handleRegister() {
     if (!preg_match('/[a-zäöå]/u', $password)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Salasanassa pitää olla vähintään yksi pieni kirjain.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -216,7 +281,7 @@ function handleRegister() {
     if (!preg_match('/[0-9]/', $password)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Salasanassa pitää olla vähintään yksi numero.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -225,7 +290,7 @@ function handleRegister() {
     if (!preg_match('/[!@#$%^&*()\-_=+?.,:;\\/|~`\'"]/', $password)) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Salasanassa pitää olla vähintään yksi erikoismerkki: ! @ # $ % ^ & * ( ) - _ = + ? . , ; : / | ~ ` \' "';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -233,7 +298,7 @@ function handleRegister() {
     if ($password !== $password_confirm) {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Salasanat eivät täsmää.';
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
 
@@ -246,7 +311,7 @@ function handleRegister() {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Käyttäjänimi tai sähköposti on jo käytössä.';
         $stmt->close();
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
     $stmt->close();
@@ -260,7 +325,7 @@ function handleRegister() {
         saveFormData($username, $email); // Tallennetaan täytetyt kentät jotta ne palautuvat lomakkeelle
         $_SESSION['error'] = 'Käyttäjänimi tai sähköposti on jo käytössä.';
         $stmt->close();
-        header('Location: ../index.php');
+        header('Location: ../rekisteroidy.php');
         exit;
     }
     $stmt->close();
@@ -269,12 +334,53 @@ function handleRegister() {
     // PASSWORD_DEFAULT käyttää bcrypt-algoritmia joka on tällä hetkellä turvallisin vaihtoehto
     $hash = password_hash($password, PASSWORD_DEFAULT);
 
-    // Tallennetaan uusi käyttäjä tietokantaan
-    $stmt = $conn->prepare('INSERT INTO users (username, email, password) VALUES (?, ?, ?)');
-    $stmt->bind_param('sss', $username, $email, $hash); // 'sss' = kolme merkkijonoa
-    $stmt->execute();
-    $newId = $conn->insert_id; // Haetaan juuri luodun käyttäjän id — insert_id antaa viimeksi lisätyn rivin numeron
-    $stmt->close();
+    // Tili luodaan ja kutsu merkitään käytetyksi samassa transaktiossa: joko molemmat onnistuvat tai kumpikaan ei
+    $conn->begin_transaction();
+    try {
+        // FOR UPDATE lukitsee kutsurivin — toinen samanaikainen pyyntö odottaa ja näkee sitten kutsun käytettynä
+        $stmt = $conn->prepare('SELECT id FROM invites WHERE token_hash = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > NOW() FOR UPDATE');
+        $stmt->bind_param('s', $inviteHash);
+        $stmt->execute();
+        $inviteRow = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$inviteRow) { // Kutsu ehdittiin käyttää tai perua tarkistusten aikana
+            $conn->rollback();
+            rejectInvite($ip);
+        }
+
+        // Tallennetaan uusi käyttäjä tietokantaan
+        $stmt = $conn->prepare('INSERT INTO users (username, email, password) VALUES (?, ?, ?)');
+        $stmt->bind_param('sss', $username, $email, $hash); // 'sss' = kolme merkkijonoa
+        $stmt->execute();
+        $newId = $conn->insert_id; // Haetaan juuri luodun käyttäjän id — insert_id antaa viimeksi lisätyn rivin numeron
+        $stmt->close();
+
+        // Merkitään kutsu käytetyksi
+        $stmt = $conn->prepare('UPDATE invites SET used_at = NOW(), used_by = ? WHERE id = ?');
+        $stmt->bind_param('ii', $newId, $inviteRow['id']);
+        $stmt->execute();
+        $stmt->close();
+
+        // Kirjataan tapahtuma lokiin
+        $stmt = $conn->prepare("INSERT INTO logs (user_id, username, event, ip_address) VALUES (?, ?, 'register', ?)");
+        $stmt->bind_param('iss', $newId, $username, $ip); // $newId koska juuri luotu käyttäjä
+        $stmt->execute();
+        $stmt->close();
+
+        $conn->commit();
+    } catch (mysqli_sql_exception $e) {
+        $conn->rollback(); // Perutaan kaikki — kutsu jää voimaan
+        saveFormData($username, $email);
+        if ($e->getCode() === 1062) { // 1062 = sähköposti ehdittiin ottaa käyttöön tarkistuksen jälkeen
+            $_SESSION['error'] = 'Käyttäjänimi tai sähköposti on jo käytössä.';
+        } else {
+            error_log('Rekisteröinti epäonnistui: ' . $e->getMessage()); // Syy vain palvelimen lokiin
+            $_SESSION['error'] = 'Rekisteröinti ei onnistunut. Yritä uudelleen.';
+        }
+        header('Location: ../rekisteroidy.php');
+        exit;
+    }
 
     // Uudistetaan session ID heti rekisteröinnin jälkeen
     // Tämä suojaa session fixation -hyökkäykseltä jossa hyökkääjä yrittää käyttää valmista session ID:tä
@@ -289,12 +395,7 @@ function handleRegister() {
     $_SESSION['username']      = $username;  // Käyttäjänimi näytetään tervetuloviestissä
     $_SESSION['role']          = 'user';     // Rooli — oletuksena 'user'. Tarvitaan admin-toiminnoissa vaiheessa 3
     $_SESSION['last_activity'] = time();     // Käynnistetään timeout-laskuri. Aika tallennetaan sekunteina
-
-     // Kirjataan tapahtuma lokiin
-    $stmt = $conn->prepare("INSERT INTO logs (user_id, username, event, ip_address) VALUES (?, ?, 'register', ?)");
-    $stmt->bind_param('iss', $newId, $username, $ip); // $newId koska juuri luotu käyttäjä
-    $stmt->execute();
-    $stmt->close();
+    $_SESSION['password_mark'] = sessionPasswordMark($hash); // Salasanan vaihto muualla päättää tämän istunnon
 
     // Ohjataan tehtäväsivulle jossa tehtävälista näkyy kirjautuneelle käyttäjälle
     header('Location: ../tasks.php');
@@ -339,6 +440,15 @@ function handleLogin() {
         exit;
     }
 
+    // IP-kohtainen raja — estää saman salasanan kokeilun moneen tiliin
+    $ip = $_SERVER['REMOTE_ADDR'] ?? null; // Käytetään myös lokituksessa alempana
+    if (countRecentEvents('login_failed', $ip) >= LOGIN_MAX_FAILURES) {
+        $_SESSION['error'] = 'Liian monta kirjautumisyritystä. Yritä myöhemmin uudelleen.'; // Sama viesti kuin lukitulla tilillä
+        $_SESSION['form_login_email'] = $email;
+        header('Location: ../index.php');
+        exit;
+    }
+
     // Haetaan käyttäjä tietokannasta sähköpostin perusteella
     // Haetaan myös brute force -sarakkeet lukituksen tarkistusta varten
     $stmt = $conn->prepare('SELECT id, username, password, role, login_attempts, login_locked_until, admin_locked FROM users WHERE email = ?'); // Valitaan kaikki tarvittavat sarakkeet yhdellä kyselyllä
@@ -376,6 +486,7 @@ function handleLogin() {
     // Tarkistetaan käyttäjä ja salasana
     // Tärkeää: sama virheilmoitus molemmille tilanteille jotta ei paljasteta onko sähköposti olemassa
     if (!$user || !password_verify($password, $user['password'])) {
+        logFailure('login_failed', $ip, $user); // Lasketaan IP-kohtaiseen rajaan
 
         // Kasvatetaan yritystenlaskuria vain jos käyttäjä löytyi tietokannasta
         // Jos käyttäjää ei löydy, ei tehdä tietokantakyselyä jottei paljasteta onko sähköposti olemassa
@@ -426,6 +537,7 @@ function handleLogin() {
     $_SESSION['username']      = $user['username']; // Käyttäjänimi näytetään tervetuloviestissä
     $_SESSION['role']          = $user['role'];     // Rooli — tarvitaan admin-toiminnoissa vaiheessa 3
     $_SESSION['last_activity'] = time();            // Käynnistetään timeout-laskuri. Aika tallennetaan sekunteina
+    $_SESSION['password_mark'] = sessionPasswordMark($user['password']); // Salasanan vaihto muualla päättää tämän istunnon
 
     // Luodaan uusi CSRF-token kirjautumisen jälkeen — vanha token ei enää kelpaa
     // Näin estetään CSRF-tokenin uudelleenkäyttö kirjautumisen jälkeen
@@ -529,15 +641,17 @@ function handleRequestPasswordReset() {
     $stmt->execute();
     $stmt->close();
 
-    // Tallennetaan uusi token kantaan
+    // Tallennetaan kantaan vain tiiviste — tietokannan vuotaessa palautuslinkkiä ei voi rakentaa
+    $tokenHash = hash('sha256', $token);
     $stmt = $conn->prepare('INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)');
-    $stmt->bind_param('iss', $user['id'], $token, $expiresAt);
+    $stmt->bind_param('iss', $user['id'], $tokenHash, $expiresAt);
     $stmt->execute();
     $stmt->close();
 
  // Rakennetaan palautuslinkki .env:ssä määritellystä osoitteesta — ei luoteta selaimen Host-headeriin
     $baseUrl = rtrim($_ENV['APP_URL'] ?? '', '/'); // poistetaan mahdollinen kauttaviiva lopusta
-    $resetLink = $baseUrl . '/reset-password.php?token=' . $token;
+    // Koodi on #-osassa, joten selain ei lähetä sitä osoitteen mukana eikä se päädy palvelimen lokeihin
+    $resetLink = $baseUrl . '/reset-password.php#token=' . $token;
 
     // Lähetetään sähköposti
     sendResetEmail($user['email'], $user['username'], $resetLink);
@@ -565,10 +679,12 @@ function handleCompletePasswordReset() {
     $password         = $_POST['password'] ?? '';
     $password_confirm = $_POST['password_confirm'] ?? '';
 
-    // Apufunktio: ohjaa takaisin reset-sivulle virheviestin kanssa (token säilyy URL:ssa)
-    $backToReset = function($msg) use ($token) {
+    $tokenHash        = hash('sha256', is_string($token) ? $token : ''); // Kannassa on vain tiiviste
+
+    // Apufunktio: ohjaa takaisin reset-sivulle virheviestin kanssa (reset-password.js muistaa koodin)
+    $backToReset = function($msg) {
         $_SESSION['reset_error'] = $msg;
-        header('Location: ../reset-password.php?token=' . urlencode($token));
+        header('Location: ../reset-password.php');
         exit;
     };
 
@@ -579,7 +695,7 @@ function handleCompletePasswordReset() {
 
     // Tarkistetaan token UUDELLEEN kannasta — ei luoteta siihen että se oli kelvollinen sivua ladattaessa
     $stmt = $conn->prepare('SELECT user_id, expires_at FROM password_resets WHERE token = ?');
-    $stmt->bind_param('s', $token);
+    $stmt->bind_param('s', $tokenHash);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -587,7 +703,8 @@ function handleCompletePasswordReset() {
     // Token puuttuu, väärä tai vanhentunut
     if (!$row || strtotime($row['expires_at']) <= time()) {
         $_SESSION['reset_error'] = 'Palautuslinkki on vanhentunut tai virheellinen. Pyydä uusi linkki.';
-        header('Location: ../index.php');
+        $_SESSION['reset_rejected'] = true; // reset-password.js unohtaa koodin
+        header('Location: ../reset-password.php');
         exit;
     }
 
@@ -927,6 +1044,7 @@ function handleChangePassword() {
 
     // Uudistetaan session ID salasanan vaihdon jälkeen turvallisuussyistä
     // Jos vanha istunto on vuotanut, se ei enää toimi
+    $_SESSION['password_mark'] = sessionPasswordMark($hash); // Tämä istunto jatkuu, kaikki muut päättyvät
     session_regenerate_id(true); // true poistaa vanhan sessiotiedoston palvelimelta
 
     // Luodaan uusi CSRF-token — vanha ei enää kelpaa uudistetun istunnon kanssa
@@ -2001,5 +2119,125 @@ function handleAdminDeleteUser() {
         'success' => true,
         'message' => 'Käyttäjä ' . $target['username'] . ' poistettu pysyvästi. 🪦'
     ]);
+    exit;
+}
+
+// ===========================================================
+// KUTSUT — YHTEINEN TARKISTUS
+// Kutsujen luonti ja peruminen vaativat POST-pyynnön, ylläpitäjän
+// oikeuden (luetaan kannasta, ei sessiosta) ja CSRF-tokenin.
+// Palauttaa ylläpitäjän tiedot tai lopettaa suorituksen JSON-virheeseen.
+// ===========================================================
+function requireInviteAdmin() {
+    global $conn;
+    header('Content-Type: application/json; charset=utf-8'); // Vastaus on JSON — admin.js lukee sen
+
+    $fail = function($code, $msg) {
+        http_response_code($code);
+        echo json_encode(['success' => false, 'error' => $msg]);
+        exit;
+    };
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') $fail(405, 'Method Not Allowed');
+    if (!isset($_SESSION['user_id'])) $fail(403, 'Ei kirjautunut.');
+
+    $adminId = intval($_SESSION['user_id']); // Käyttäjä vain istunnosta
+    $stmt = $conn->prepare('SELECT id, username, role, admin_locked FROM users WHERE id = ?');
+    $stmt->bind_param('i', $adminId);
+    $stmt->execute();
+    $admin = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$admin || $admin['role'] !== 'admin' || !empty($admin['admin_locked'])) {
+        $fail(403, 'Ei oikeuksia tähän toimintoon. ⛔');
+    }
+    if (!verifyCSRFToken($_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+        $fail(403, 'Turvallisuusvirhe. Yritä uudelleen.');
+    }
+    return $admin;
+}
+
+// Kirjaa kutsun luonnin tai perumisen lokiin. Kutsuttavan osoitetta ei kirjata
+function logInviteEvent($admin, $event) {
+    global $conn;
+    $ip = $_SERVER['REMOTE_ADDR'] ?? null;
+    $stmt = $conn->prepare('INSERT INTO logs (user_id, username, event, ip_address) VALUES (?, ?, ?, ?)');
+    $stmt->bind_param('isss', $admin['id'], $admin['username'], $event, $ip);
+    $stmt->execute();
+    $stmt->close();
+}
+
+// ===========================================================
+// KUTSUN LÄHETYS
+// Linkki menee vain kutsuttavan sähköpostiin. Sitä ei näytetä adminille,
+// ja tietokantaan jää vain tiiviste.
+// ===========================================================
+function handleAdminCreateInvite() {
+    global $conn;
+    $admin = requireInviteAdmin();
+
+    $email = trim($_POST['invite_email'] ?? ''); // Käytetään vain lähetykseen, ei tallenneta
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        echo json_encode(['success' => false, 'error' => 'Virheellinen sähköpostiosoite.']);
+        exit;
+    }
+
+    // Linkin osoite tulee .env:stä kuten salasanan palautuksessa — ei luoteta selaimen Host-headeriin
+    $baseUrl = rtrim($_ENV['APP_URL'] ?? '', '/');
+    if ($baseUrl === '') {
+        echo json_encode(['success' => false, 'error' => 'APP_URL puuttuu palvelimen asetuksista.']);
+        exit;
+    }
+
+    $code = bin2hex(random_bytes(32)); // 64 merkkiä
+    $hash = hash('sha256', $code);
+
+    $stmt = $conn->prepare('INSERT INTO invites (token_hash, created_by, created_at, expires_at) VALUES (?, ?, NOW(), NOW() + INTERVAL 24 HOUR)');
+    $stmt->bind_param('si', $hash, $admin['id']);
+    $stmt->execute();
+    $inviteId = $conn->insert_id;
+    $stmt->close();
+
+    // Koodi on #-osassa, joten se ei päädy palvelimen lokeihin
+    $link = $baseUrl . '/rekisteroidy.php#kutsu=' . $code;
+
+    require_once __DIR__ . '/mail.php';
+    if (!sendInviteEmail($email, $admin['username'], $link)) {
+        // Lähetys epäonnistui — poistetaan kutsu, jottei listaan jää kutsua jota kukaan ei saanut
+        $stmt = $conn->prepare('DELETE FROM invites WHERE id = ?');
+        $stmt->bind_param('i', $inviteId);
+        $stmt->execute();
+        $stmt->close();
+        echo json_encode(['success' => false, 'error' => 'Sähköpostin lähetys epäonnistui. Kutsua ei luotu. Yritä uudelleen.']);
+        exit;
+    }
+
+    logInviteEvent($admin, 'invite_created');
+    echo json_encode(['success' => true, 'message' => 'Kutsu #' . $inviteId . ' lähetetty.']);
+    exit;
+}
+
+// ===========================================================
+// KUTSUN PERUMINEN
+// ===========================================================
+function handleAdminRevokeInvite() {
+    global $conn;
+    $admin = requireInviteAdmin();
+    $inviteId = intval($_POST['invite_id'] ?? 0);
+
+    // Vain avoimen kutsun voi perua. Ehto on samassa kyselyssä, jottei juuri käytettyä kutsua merkitä perutuksi
+    $stmt = $conn->prepare('UPDATE invites SET revoked_at = NOW() WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()');
+    $stmt->bind_param('i', $inviteId);
+    $stmt->execute();
+    $revoked = $stmt->affected_rows === 1;
+    $stmt->close();
+
+    if (!$revoked) {
+        echo json_encode(['success' => false, 'error' => 'Kutsu ei ole enää avoin.']);
+        exit;
+    }
+
+    logInviteEvent($admin, 'invite_revoked');
+    echo json_encode(['success' => true, 'message' => 'Kutsu #' . $inviteId . ' peruttu.']);
     exit;
 }

@@ -18,6 +18,12 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+// Tarkistetaan istunto — vanhentunut, lukittu tai poistettu tili ei saa tietoja
+if (!validateSessionTimeout()) {
+    http_response_code(403);
+    exit;
+}
+
 // Tarkistetaan CSRF-token — tasks.js lähettää sen headerissa
 $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 if (!verifyCSRFToken($csrfToken)) {

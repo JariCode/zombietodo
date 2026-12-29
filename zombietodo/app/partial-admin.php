@@ -18,6 +18,12 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+// Tarkistetaan istunto — vanhentunut, lukittu tai poistettu tili ei saa tietoja. Päivittää myös roolin tietokannasta
+if (!validateSessionTimeout()) {
+    http_response_code(403);
+    exit;
+}
+
 // Tarkistetaan admin-rooli
 if (($_SESSION['role'] ?? '') !== 'admin') {
     http_response_code(403);
@@ -34,7 +40,7 @@ if (!verifyCSRFToken($csrfToken)) {
 // Apufunktio XSS-suojaukseen
 function e($v) { return htmlspecialchars($v ?? '', ENT_QUOTES, 'UTF-8'); }
 
-// Luetaan mikä osio haetaan — 'users' tai 'logs'
+// Luetaan mikä osio haetaan — 'users', 'invites' tai 'logs'
 $type = $_POST['type'] ?? '';
 
 // ===========================================================
@@ -104,6 +110,52 @@ if ($type === 'users') {
                     </td>
                     <td>
                         <button type="button" class="admin-btn-edit" data-id="<?= intval($user['id']) ?>" data-locked="<?= intval($user['admin_locked']) ?>">HALLINTA 🧟</button>
+                    </td>
+                </tr>
+            <?php endwhile; ?>
+        <?php endif; ?>
+    </tbody>
+</table>
+<?php
+}
+
+// ===========================================================
+// AVOIMET KUTSUT — ei käytetyt, perutut eikä vanhentuneet
+// ===========================================================
+if ($type === 'invites') {
+    $inviteStmt = $conn->prepare('
+        SELECT id, created_at, expires_at
+        FROM invites
+        WHERE used_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()
+        ORDER BY id DESC
+        LIMIT 200
+    ');
+    $inviteStmt->execute();
+    $invites = $inviteStmt->get_result();
+    $inviteStmt->close();
+?>
+<table class="admin-table">
+    <thead>
+        <tr>
+            <th>Kutsu</th>
+            <th>Luotu</th>
+            <th>Vanhenee</th>
+            <th>Toiminnot</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php if ($invites->num_rows === 0): ?>
+            <tr>
+                <td colspan="4" class="admin-empty">Ei avoimia kutsuja.</td>
+            </tr>
+        <?php else: ?>
+            <?php while ($invite = $invites->fetch_assoc()): ?>
+                <tr>
+                    <td>#<?= intval($invite['id']) ?></td>
+                    <td><?= date('d.m.Y H:i', strtotime($invite['created_at'])) ?></td>
+                    <td><?= date('d.m.Y H:i', strtotime($invite['expires_at'])) ?></td>
+                    <td>
+                        <button type="button" class="admin-btn-edit invite-revoke" data-invite-id="<?= intval($invite['id']) ?>">PERU ❌</button>
                     </td>
                 </tr>
             <?php endwhile; ?>

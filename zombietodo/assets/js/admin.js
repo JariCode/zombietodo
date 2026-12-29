@@ -221,7 +221,7 @@ flatpickr('#logTo', {
 // taulukon riviltä ja täytetään modalin kentät
 // ===========================================================
 document.addEventListener('click', function(e) {
-    const btn = e.target.closest('.admin-btn-edit'); // Etsitään klikattu HALLINTA-nappi
+    const btn = e.target.closest('.admin-btn-edit:not(.invite-revoke)'); // Etsitään klikattu HALLINTA-nappi. Kutsun PERU-nappi käsitellään erikseen
     if (!btn) return; // Jos klikattiin muualle, ei tehdä mitään
 
     const row = btn.closest('tr'); // Haetaan taulukon rivi jossa nappi on
@@ -527,9 +527,95 @@ document.getElementById('adminDeleteForm').addEventListener('submit', async func
         hideLoading(); // Piilotetaan aina, myös virheen sattuessa
     }
 });
+
+// ===========================================================
+// KUTSUT
+// Kutsun lähetys sähköpostilla sekä avoimien kutsujen lista
+// ja peruminen. Oikeudet tarkistetaan palvelimella.
+// ===========================================================
+const inviteMessage = document.getElementById('inviteMessage');
+
+function showInviteMessage(text, ok) {
+    inviteMessage.textContent = text;
+    inviteMessage.classList.toggle('is-success', ok); // Vihreä onnistumiselle, punainen virheelle
+}
+
+// Hakee avoimet kutsut taulukkoon
+async function refreshInvites() {
+    const list = document.getElementById('inviteList');
+    const formData = new FormData();
+    formData.append('type', 'invites');
+    try {
+        const res = await fetch('app/partial-admin.php', {
+            method: 'POST',
+            headers: { 'X-CSRF-Token': getCSRF() },
+            body: formData
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        list.innerHTML = await res.text(); // Palvelimen valmiiksi suojaama HTML, kuten muissa taulukoissa
+    } catch (err) {
+        list.textContent = 'Kutsujen lataus epäonnistui. Päivitä sivu.';
+    }
+}
+
+// Päivitetään lokitaulukko, jotta uusi tapahtuma näkyy heti
+function refreshLogTable() {
+    const input = document.querySelector('input[name="log_filter"]');
+    if (input) refreshLogs(input.closest('form'));
+}
+
+// Lähettää kutsutoiminnon palvelimelle ja palauttaa JSON-vastauksen
+async function postInvite(formData) {
+    showLoading(true); // Sähköpostin lähetys voi kestää hetken
+    try {
+        const res = await fetch('app/actions.php', {
+            method: 'POST',
+            headers: { 'X-CSRF-Token': getCSRF() },
+            body: formData
+        });
+        return await res.json();
+    } catch (err) {
+        return { success: false, error: 'Verkkovirhe. Yritä uudelleen.' };
+    } finally {
+        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
+    }
+}
+
+// KUTSUN LÄHETYS
+document.getElementById('inviteForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const data = await postInvite(new FormData(this));
+    showInviteMessage(data.success ? data.message : (data.error || 'Toiminto epäonnistui.'), data.success);
+    if (!data.success) return; // Osoite jää kenttään, jotta lähetystä voi yrittää uudelleen
+    document.getElementById('inviteEmail').value = '';
+    refreshInvites();
+    refreshLogTable();
+});
+
+// KUTSUN PERUMINEN — ensimmäinen klikkaus pyytää vahvistuksen, toinen peruu
+document.getElementById('inviteList').addEventListener('click', async function(e) {
+    const btn = e.target.closest('.invite-revoke');
+    if (!btn) return;
+
+    if (!btn.classList.contains('is-confirming')) {
+        btn.classList.add('is-confirming');
+        btn.textContent = 'VAHVISTA ❌';
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('action', 'admin_revoke_invite');
+    formData.append('invite_id', btn.dataset.inviteId);
+    const data = await postInvite(formData);
+    showInviteMessage(data.success ? data.message : (data.error || 'Toiminto epäonnistui.'), data.success);
+    refreshInvites();
+    if (data.success) refreshLogTable();
+});
+
 // ===========================================================
 // KÄYNNISTYS
 // Kiinnitetään tapahtumat kun sivu on latautunut
 // ===========================================================
 setupAdminForms();
 startAdminIntro();
+refreshInvites();

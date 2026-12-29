@@ -52,6 +52,11 @@ if (rand(1, 10) === 1) { // 10% todennäköisyydellä tapahtuva siivous joka poi
     } catch (Exception $e) {
         // Ohitetaan hiljaisesti — taulu ei ehkä ole vielä luotu install.php:llä
     }
+    try {
+        $conn->query("DELETE FROM invites WHERE expires_at < DATE_SUB(NOW(), INTERVAL 30 DAY)"); // Poistetaan kutsut 30 päivää vanhenemisen jälkeen
+    } catch (Exception $e) {
+        // Ohitetaan hiljaisesti — taulu ei ehkä ole vielä luotu
+    }
 }
 
 // ===========================================================
@@ -69,8 +74,42 @@ function validateSessionTimeout() { // Tarkistetaan onko käyttäjän istunto va
         return false;      // Palautetaan false — istunto on vanhentunut
     }
 
+    // Tarkistetaan tietokannasta, että tili on yhä olemassa, sitä ei ole lukittu eikä salasanaa ole vaihdettu muualla
+    if (isset($_SESSION['user_id']) && !refreshSessionUser()) {
+        session_unset();
+        session_destroy();
+        session_start();
+        $_SESSION['error'] = 'Kirjautuminen on vanhentunut. Kirjaudu uudelleen.';
+        return false;
+    }
+
     $_SESSION['last_activity'] = time(); // Päivitetään viimeisen toiminnon aika
     return true; // Palautetaan true — istunto on vielä voimassa
+}
+
+// Istuntoon tallennetaan tiiviste käyttäjän salasanatiivisteestä. Kun salasana vaihtuu,
+// arvo ei enää täsmää ja kaikki muut kirjautumiset päättyvät. Itse salasanatiivistettä ei tallenneta istuntoon.
+function sessionPasswordMark($passwordHash) {
+    return hash('sha256', $passwordHash);
+}
+
+// Palauttaa false jos istunto pitää päättää. Päivittää samalla roolin ja nimen istuntoon,
+// jotta admin-oikeuden poisto vaikuttaa heti.
+function refreshSessionUser() {
+    global $conn;
+    $userId = intval($_SESSION['user_id']);
+    $stmt = $conn->prepare('SELECT username, password, role, admin_locked FROM users WHERE id = ?');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$user || !empty($user['admin_locked'])) return false; // Tili poistettu tai lukittu
+    if (!hash_equals(sessionPasswordMark($user['password']), $_SESSION['password_mark'] ?? '')) return false; // Salasana vaihdettu
+
+    $_SESSION['username'] = $user['username'];
+    $_SESSION['role']     = $user['role'];
+    return true;
 }
 
 // ===========================================================
@@ -104,4 +143,8 @@ $eventLabels = [
     'account_unlocked_admin'  => 'Tilin lukituksen avaus adminin toimesta',
     'account_deleted_admin'   => 'Tilin poistaminen adminin toimesta',
     'role_changed'            => 'Roolin vaihto',
+    'login_failed'            => 'Epäonnistunut kirjautuminen',
+    'invite_created'          => 'Kutsun luonti',
+    'invite_revoked'          => 'Kutsun peruminen',
+    'invite_failed'           => 'Epäonnistunut kutsun käyttö',
 ];

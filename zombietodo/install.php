@@ -3,9 +3,15 @@
 // install.php
 //
 // Tämä tiedosto luo tietokantataulut
-// sovelluksen asennuksen yhteydessä.
+// sovelluksen asennuksen yhteydessä ja
+// päivittää vanhan tietokannan uuteen versioon.
 //
-// Ajetaan kerran selaimessa:
+// Vanhassa tietokannassa lisätään vain se mikä
+// puuttuu. Käyttäjiä, tehtäviä tai muita tietoja
+// ei poisteta eikä muuteta. Tiedoston voi ajaa
+// turvallisesti uudelleen.
+//
+// Ajetaan selaimessa:
 // sivusto.fi/install.php
 //
 // TÄRKEÄÄ: Poista tämä tiedosto palvelimelta
@@ -21,11 +27,21 @@ $cfgDir = is_dir(dirname(__DIR__) . '/zombie-config')
 require_once $cfgDir . '/session-config.php'; // Istuntoasetukset ENSIN
 require_once $cfgDir . '/db.php';             // Tietokantayhteys
 
-// Tarkistetaan onko taulut jo luotu
-$result = $conn->query("SHOW TABLES LIKE 'users'");
-if ($result->num_rows > 0) {
-    die('Taulut on jo luotu. Poista install.php palvelimelta.');
+// Tarkistaa onko taulu jo olemassa
+function tableExists($conn, $table) {
+    $stmt = $conn->prepare('SELECT COUNT(*) AS cnt FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+    $stmt->bind_param('s', $table);
+    $stmt->execute();
+    $found = $stmt->get_result()->fetch_assoc()['cnt'] > 0;
+    $stmt->close();
+    return $found;
 }
+
+$isNewInstall   = !tableExists($conn, 'users');   // Uusi asennus vai vanhan tietokannan päivitys
+$invitesMissing = !tableExists($conn, 'invites'); // Kutsutaulu puuttuu ennen kutsurekisteröintiä tehdyistä tietokannoista
+$addedEvents    = [];                             // Lokiin lisätyt uudet tapahtumatyypit
+
+try {
 
 // ===========================================================
 // LUODAAN TIETOKANTATAULUT
@@ -64,10 +80,13 @@ CREATE TABLE IF NOT EXISTS operations (
 // users.last_operation_id -> operations(id) lisätään vasta nyt, koska operations-taulua
 // ei ollut vielä olemassa kun users luotiin. ON DELETE SET NULL — jos viimeksi valittu
 // operaatio poistetaan, kenttä vain nollautuu eikä mikään kaadu.
+// Vain uudessa asennuksessa — vanhassa tietokannassa viittaus on jo olemassa.
+if ($isNewInstall) {
 $conn->query("
 ALTER TABLE users
     ADD FOREIGN KEY (last_operation_id) REFERENCES operations(id) ON DELETE SET NULL
 ");
+}
 
 // Tehtävätaulu — tallentaa käyttäjien tehtävät
 $conn->query("
@@ -131,7 +150,11 @@ CREATE TABLE IF NOT EXISTS logs (
         'account_locked_admin',                 -- Admin lukitsi käyttäjän tilin
         'account_unlocked_admin',               -- Admin avasi lukituksen käyttäjän tililtä
         'account_deleted_admin',                -- Admin poisti käyttäjän tilin
-        'role_changed'                          -- Admin vaihtoi käyttäjän roolia
+        'role_changed',                         -- Admin vaihtoi käyttäjän roolia
+        'login_failed',                         -- Epäonnistunut kirjautuminen — IP-rajoitusta varten
+        'invite_created',                       -- Admin loi kutsun
+        'invite_revoked',                       -- Admin perui kutsun
+        'invite_failed'                         -- Tiliä yritettiin luoda ilman kelvollista kutsua — IP-rajoitusta varten
     ) NOT NULL,
     ip_address VARCHAR(45) NULL,                -- Käyttäjän IP-osoite tapahtuman hetkellä
     target_user_id INT NULL,                    -- Ketä toiminto koski admin-toiminnoissa, NULL jos ei kohdistunut kehenkään
@@ -152,5 +175,53 @@ CREATE TABLE IF NOT EXISTS password_resets (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 ");
 
+// Kutsutaulu — tilin voi luoda vain kutsulla
+$conn->query("
+CREATE TABLE IF NOT EXISTS invites (
+    id INT AUTO_INCREMENT PRIMARY KEY,          -- Kutsun numero, näkyy admin-paneelissa
+    token_hash CHAR(64) NOT NULL UNIQUE,        -- Kutsukoodin SHA-256-tiiviste. Itse koodia ei tallenneta
+    created_by INT NULL,                        -- Kuka kutsun loi, NULL jos tili on poistettu
+    created_at DATETIME NOT NULL,               -- Milloin kutsu luotiin
+    expires_at DATETIME NOT NULL,               -- Milloin kutsu vanhenee, 24 tuntia luonnista
+    used_at DATETIME NULL,                      -- Milloin kutsulla luotiin tili, NULL = käyttämätön
+    used_by INT NULL,                           -- Kenen tili kutsulla luotiin
+    revoked_at DATETIME NULL,                   -- Milloin admin perui kutsun, NULL = ei peruttu
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (used_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+");
+
+// ===========================================================
+// VANHAN TIETOKANNAN PÄIVITYS
+// CREATE TABLE IF NOT EXISTS ei muuta olemassa olevaa taulua, joten
+// lokin uudet tapahtumatyypit lisätään erikseen nykyisten perään
+// ===========================================================
+$result = $conn->query("SELECT COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'logs' AND COLUMN_NAME = 'event'");
+$eventType = $result->fetch_assoc()['COLUMN_TYPE']; // Esim. enum('register','login',...)
+
+foreach (['login_failed', 'invite_created', 'invite_revoked', 'invite_failed'] as $event) {
+    if (!str_contains($eventType, "'" . $event . "'")) {
+        $addedEvents[] = $event;
+    }
+}
+
+if ($addedEvents) {
+    // Arvot tulevat tietokannasta ja yllä olevasta listasta, eivät käyttäjältä
+    $newType = substr($eventType, 0, -1) . ",'" . implode("','", $addedEvents) . "')";
+    $conn->query("ALTER TABLE logs MODIFY event $newType NOT NULL");
+}
+
+} catch (mysqli_sql_exception $e) {
+    error_log('install.php epäonnistui: ' . $e->getMessage()); // Syy vain palvelimen lokiin
+    http_response_code(500);
+    die('Tietokannan päivitys epäonnistui. Nykyisiä tietoja ei poistettu. Tarkista palvelimen virheloki.');
+}
+
 // Ilmoitetaan onnistumisesta
-echo 'Taulut luotu onnistuneesti. Poista tämä tiedosto palvelimelta.';
+if ($isNewInstall) {
+    echo 'Taulut luotu onnistuneesti. Poista tämä tiedosto palvelimelta.';
+} elseif ($invitesMissing || $addedEvents) {
+    echo 'Tietokanta päivitetty onnistuneesti. Nykyiset tiedot säilyivät. Poista tämä tiedosto palvelimelta.';
+} else {
+    echo 'Tietokanta on jo ajan tasalla. Poista tämä tiedosto palvelimelta.';
+}

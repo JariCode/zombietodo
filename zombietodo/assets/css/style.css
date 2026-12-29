@@ -187,6 +187,15 @@ h1 {
     font-size: 1.2rem;
 }
 
+/* Käyttöehdot ja tietosuojaseloste etusivun alareunassa */
+.legal-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 24px;
+    margin: 20px 0 0 0;
+}
+
 /* Input-kentät */
 .auth-box input:not(.numInput) {
     width: 100%;
@@ -1372,6 +1381,21 @@ h1.admin-title {
     transition: 0.2s;
     background: #990000;
     color: #fff;
+}
+
+/* Kutsut admin-paneelissa */
+#inviteMessage {
+    font-size: 1.1rem;
+    margin: 10px 0;
+}
+
+#inviteMessage.is-success {
+    color: #aaffaa;
+    animation: successPulse 1.8s infinite ease-in-out;
+}
+
+h3.admin-section-title.invite-list-title {
+    margin-top: 20px;
 }
 
 /* Kaksi päivämääräkenttää vierekkäin — grid-asettelu */

@@ -18,17 +18,17 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// Tarkistetaan että käyttäjä on admin-käyttäjä
-// Tavallinen käyttäjä ohjataan takaisin etusivulle
-if (($_SESSION['role'] ?? '') !== 'admin') {
+// Tarkistetaan istunnon vanheneminen — ennen roolia, koska tarkistus päivittää roolin tietokannasta
+// Jos tunti on kulunut ilman toimintaa, kirjaudutaan ulos automaattisesti
+if (!validateSessionTimeout()) {
+    $_SESSION['error'] = 'Kirjautuminen on vanhentunut. Kirjaudu uudelleen.';
     header('Location: index.php');
     exit;
 }
 
-// Tarkistetaan istunnon vanheneminen
-// Jos tunti on kulunut ilman toimintaa, kirjaudutaan ulos automaattisesti
-if (!validateSessionTimeout()) {
-    $_SESSION['error'] = 'Kirjautuminen on vanhentunut. Kirjaudu uudelleen.';
+// Tarkistetaan että käyttäjä on admin-käyttäjä
+// Tavallinen käyttäjä ohjataan takaisin etusivulle
+if (($_SESSION['role'] ?? '') !== 'admin') {
     header('Location: index.php');
     exit;
 }
@@ -315,6 +315,29 @@ $dataStmt->close();
                 </table>
             </div><!-- .admin-user-scroll loppuu -->
         </div><!-- .auth-box käyttäjälista loppuu -->
+
+        <!-- ============================================================ -->
+        <!-- KUTSUT — tilin voi luoda vain kutsulla                        -->
+        <!-- Avoimet kutsut haetaan partial-admin.php:ltä (admin.js)       -->
+        <!-- ============================================================ -->
+        <div class="auth-box">
+            <h2 class="auth-title">Kutsut 🩸</h2>
+
+            <form id="inviteForm" method="POST" action="app/actions.php" autocomplete="off">
+                <input type="hidden" name="action" value="admin_create_invite">
+                <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
+                <label for="inviteEmail">Kutsuttavan sähköposti</label>
+                <input type="email" name="invite_email" id="inviteEmail" placeholder="example@domain.com" required autocomplete="off">
+                <button type="submit">LÄHETÄ KUTSU 🧟</button>
+            </form>
+
+            <div class="modal-error" id="inviteMessage" role="status"></div> <!-- Onnistumis- tai virheilmoitus -->
+
+            <h3 class="admin-section-title invite-list-title">Avoimet kutsut</h3>
+            <div class="admin-user-scroll no-caret" id="inviteList">
+                <p class="admin-empty">Ladataan…</p>
+            </div>
+        </div><!-- .auth-box kutsut loppuu -->
 
         <!-- ============================================================ -->
         <!-- LOKITAPAHTUMAT — suodatin, päivämäärähaku ja taulukko         -->
