@@ -19,6 +19,7 @@
             <p><small>Päivitetty viimeksi: 29.12.2026</small></p>
 
             <h3>1. YLEISTÄ</h3>
+            <p>Zombie To-Do on yksityishenkilön ylläpitämä maksuton harrasteprojekti. Palvelun käytöstä ei peritä maksua, eikä sen jatkuvaa saatavuutta taata. Ylläpitäjä voi muuttaa palvelua tai lopettaa sen. Lopettamisesta pyritään ilmoittamaan käyttäjille etukäteen.</p>
             <p>Zombie To-Do -palvelun käyttö edellyttää näiden käyttöehtojen hyväksymistä. Palvelun käyttäminen tarkoittaa, että käyttäjä sitoutuu noudattamaan näitä ehtoja.</p>
 
             <h3>2. KÄYTTÄJÄTILI</h3>
