@@ -2701,6 +2701,12 @@ body::-webkit-scrollbar-thumb:hover,
 
     body { background: none !important; }
 
+    /* Puhelinkoon korkeusraja leikkaisi tulosteen yhteen sivuun */
+    html, body {
+        height: auto !important;
+        overflow: visible !important;
+    }
+
     /* Pakotetaan taustavärit ja herokuva tulostumaan */
     #koosteModal, #koosteModal *, #koosteModal .modal-header::after {
         -webkit-print-color-adjust: exact !important;
