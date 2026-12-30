@@ -38,6 +38,7 @@ if (!isset($_SESSION['register_form_opened'])) {
     <title>Zombie Recruit</title>
     <meta name="description" content="Zombie To-Do — tilin luonti kutsulla.">
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body<?= $inviteRejected ? ' data-invite-rejected="1"' : '' ?>>

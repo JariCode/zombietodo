@@ -30,6 +30,7 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
     <title>Zombie Reset</title>
     <meta name="description" content="Zombie To-Do — salasanan palautus.">
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body<?= $resetRejected ? ' data-reset-rejected="1"' : '' ?>>
