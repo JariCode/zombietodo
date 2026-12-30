@@ -184,19 +184,17 @@ $dataStmt->close();
 <!DOCTYPE html>
 <html lang="fi">
 <head>
-    <meta charset="UTF-8"> <!-- Merkistö — tukee suomen kielen merkkejä -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Skaalautuu eri laitteille -->
-    <meta name="csrf-token" content="<?= clean(generateCSRFToken()) ?>"> <!-- CSRF-token meta-tietona admin.js käyttöön -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= clean(generateCSRFToken()) ?>">
     <title>Zombie Master</title>
-    <meta name="description" content="Zombie To-Do — admin-paneeli käyttäjien hallintaan."> <!-- Selaimen ja hakukoneiden kuvausteksti -->
-    <link rel="icon" type="image/png" href="assets/img/favicon.png"> <!-- Selaimen välilehden ikoni -->
-    <link rel="stylesheet" href="assets/css/flatpickr.min.css"> <!-- Flatpickr päivämäärävalitsimen oletustyylit -->
-    <link rel="stylesheet" href="assets/css/style.css"> <!-- Sovelluksen omat tyylit -->
+    <meta name="description" content="Zombie To-Do — admin-paneeli käyttäjien hallintaan.">
+    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="stylesheet" href="assets/css/flatpickr.min.css">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
 
-        <!-- Admin paneelin sisääntulo animaatio -->
-        <!-- Näytetään vain kerran per istunto — PHP ei renderöi introa uudelleen sivun päivityksessä -->
         <?php if (empty($_SESSION['admin_intro_shown'])): ?>
             <?php $_SESSION['admin_intro_shown'] = true; // Merkitään intro näytetyksi tässä istunnossa ?>
 
@@ -212,33 +210,27 @@ $dataStmt->close();
 
         <?php endif; // Intro-animaation ehdollinen renderöinti loppuu ?>
 
-    <!-- Veriantimaatio — valuu sivun yläreunasta ja häviää -->
     <div class="blood"></div>
 
-    <!-- Pääkontaineri — admin-page-luokka mahdollistaa admin-sivun omien tyylien kohdistamisen -->
     <div class="container admin-page no-caret">
 
-        <!-- Herokuva — suuri kuva joka esittelee sovelluksen teeman -->
         <img src="assets/img/Herokuva.webp" class="hero" alt="Zombie To-Do" width="1200" height="630" fetchpriority="high">
 
-        <!-- Yläpalkki — tervetuloviesti ja navigointilinkit. Sama rakenne kuin tasks.php:ssä ja profile.php:ssä -->
         <div class="header-bar">
-            <span class="welcome-text">Tervetuloa, <?= clean($_SESSION['username']) ?>!</span> <!-- Näytetään kirjautuneen käyttäjän nimi turvallisesti -->
+            <span class="welcome-text">Tervetuloa, <?= clean($_SESSION['username']) ?>!</span>
             <div class="header-links">
-                <a href="tasks.php" class="header-link">Tehtävälista&nbsp;⚔️</a> <!-- Linkki tehtävälistalle -->
-                <a href="profile.php" class="header-link">Muokkaa&nbsp;tietoja&nbsp;🧟‍♀️</a> <!-- Linkki profiilisivulle -->
-                <form method="POST" action="app/actions.php" data-loading> <!-- POST koska uloskirjautuminen muuttaa istunnon tilaa -->
-                    <input type="hidden" name="action" value="logout"> <!-- Toiminto POST-datana URL:n sijaan -->
-                    <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>"> <!-- CSRF-suojaus — estää ulkopuolisen kirjaamasta käyttäjän ulos -->
+                <a href="tasks.php" class="header-link">Tehtävälista&nbsp;⚔️</a>
+                <a href="profile.php" class="header-link">Muokkaa&nbsp;tietoja&nbsp;🧟‍♀️</a>
+                <form method="POST" action="app/actions.php" data-loading>
+                    <input type="hidden" name="action" value="logout">
+                    <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
                     <button type="submit" class="header-link">Kirjaudu&nbsp;ulos&nbsp;❌</button>
                 </form>
             </div>
         </div>
 
-        <!-- Pääotsikko -->
         <h1 class="admin-title">ZOMBIE MASTER</h1>
 
-        <!-- Virheilmoitus — näytetään vain jos virheitä on -->
         <?php if (!empty($_SESSION['error'])): ?>
             <div class="auth-error">
                 <?= clean($_SESSION['error']); ?>
@@ -246,7 +238,6 @@ $dataStmt->close();
             </div>
         <?php endif; ?>
 
-        <!-- Onnistumisilmoitus — näytetään vain jos toiminto onnistui -->
         <?php if (!empty($_SESSION['success'])): ?>
             <div class="auth-success">
                 <?= clean($_SESSION['success']); ?>
@@ -254,33 +245,24 @@ $dataStmt->close();
             </div>
         <?php endif; ?>
 
-        <!-- ============================================================ -->
-        <!-- KÄYTTÄJÄLISTA — hakusuodatin, roolisuodatin ja taulukko      -->
-        <!-- Käyttää samaa POST-lomakerakennetta kuin lokitapahtumat      -->
-        <!-- ============================================================ -->
         <div class="auth-box">
             <h2 class="auth-title">Käyttäjälista 🧟</h2>
 
-            <!-- Käyttäjäsuodatuslomake — lähetetään POST-pyyntönä samalle sivulle -->
             <form method="POST" action="admin.php">
                 <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
-                <input type="hidden" name="user_filter" value="1"> <!-- Tunnistetaan käyttäjäsuodatuslomake muista POST-pyynnöistä -->
+                <input type="hidden" name="user_filter" value="1">
 
-                <!-- Hakukenttä — etsii käyttäjänimestä ja emailista -->
                 <input type="text" name="user_search" placeholder="Hae käyttäjänimellä tai sähköpostilla..." value="<?= clean($filterSearch) ?>" autocomplete="off">
 
-                <!-- Roolisuodatin — vaalea alasvetovalikko -->
                 <select name="user_role" class="admin-select">
                     <option value="">Kaikki roolit</option>
                     <option value="user" <?= $filterRole === 'user' ? 'selected' : '' ?>>Käyttäjä</option>
                     <option value="admin" <?= $filterRole === 'admin' ? 'selected' : '' ?>>Admin</option>
                 </select>
 
-                <!-- Hae-nappi — auth-box button -tyyli, punainen ja täysleveä -->
                 <button type="submit">HAE 💀</button>
             </form>
 
-            <!-- Käyttäjätaulukko scrollaavassa divissä — otsikkorivi pysyy paikallaan -->
             <div class="admin-user-scroll no-caret">
                 <table class="admin-table" id="userTable">
                     <thead>
@@ -297,15 +279,14 @@ $dataStmt->close();
                                 <td colspan="4" class="admin-empty">Ei käyttäjiä.</td>
                             </tr>
                         <?php else: ?>
-                            <?php while ($user = $users->fetch_assoc()): ?> <!-- Käydään läpi jokainen käyttäjä ja näytetään taulukossa -->
+                            <?php while ($user = $users->fetch_assoc()): ?>
                                 <tr data-id="<?= intval($user['id']) ?>">
-                                    <td><?= clean($user['username']) ?><?= intval($user['admin_locked']) === 1 ? ' 🔒' : '' ?></td> <!--Käyttäjänimi näytetään taulukossa lukittuna symboli perässä-->
-                                    <td><?= clean($user['email']) ?></td><!-- Sähköposti näytetään taulukossa -->
-                                    <td class="<?= $user['role'] === 'admin' ? 'role-admin' : 'role-user' ?>"><!-- Rooli näytetään taulukossa, adminit oranssinpunaisina ja tavalliset harmaana -->
-                                        <?= $user['role'] === 'admin' ? 'Admin' : 'Käyttäjä' ?><!-- Näytä rooli tekstinä -->
+                                    <td><?= clean($user['username']) ?><?= intval($user['admin_locked']) === 1 ? ' 🔒' : '' ?></td>
+                                    <td><?= clean($user['email']) ?></td>
+                                    <td class="<?= $user['role'] === 'admin' ? 'role-admin' : 'role-user' ?>">
+                                        <?= $user['role'] === 'admin' ? 'Admin' : 'Käyttäjä' ?>
                                     </td>
                                     <td>
-                                        <!-- Muokkausnappi avaa modalin — data-id kertoo minkä käyttäjän tiedot ladataan -->
                                         <button type="button" class="admin-btn-edit" data-id="<?= intval($user['id']) ?>" data-locked="<?= intval($user['admin_locked']) ?>">HALLINTA 🧟</button>
                                     </td>
                                 </tr>
@@ -313,13 +294,9 @@ $dataStmt->close();
                         <?php endif; ?>
                     </tbody>
                 </table>
-            </div><!-- .admin-user-scroll loppuu -->
-        </div><!-- .auth-box käyttäjälista loppuu -->
+            </div>
+        </div>
 
-        <!-- ============================================================ -->
-        <!-- KUTSUT — tilin voi luoda vain kutsulla                        -->
-        <!-- Avoimet kutsut haetaan partial-admin.php:ltä (admin.js)       -->
-        <!-- ============================================================ -->
         <div class="auth-box">
             <h2 class="auth-title">Kutsut 🩸</h2>
 
@@ -331,26 +308,21 @@ $dataStmt->close();
                 <button type="submit">LÄHETÄ KUTSU 🧟</button>
             </form>
 
-            <div class="modal-error" id="inviteMessage" role="status"></div> <!-- Onnistumis- tai virheilmoitus -->
+            <div class="modal-error" id="inviteMessage" role="status"></div>
 
             <h3 class="admin-section-title invite-list-title">Avoimet kutsut</h3>
             <div class="admin-user-scroll no-caret" id="inviteList">
                 <p class="admin-empty">Ladataan…</p>
             </div>
-        </div><!-- .auth-box kutsut loppuu -->
+        </div>
 
-        <!-- ============================================================ -->
-        <!-- LOKITAPAHTUMAT — suodatin, päivämäärähaku ja taulukko         -->
-        <!-- ============================================================ -->
         <div class="auth-box">
             <h2 class="auth-title">Lokitapahtumat 📋</h2>
 
-            <!-- Lokisuodatuslomake — lähetetään POST-pyyntönä samalle sivulle -->
            <form method="POST" action="admin.php">
                 <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
-                <input type="hidden" name="log_filter" value="1"> <!-- Tunnistetaan lokisuodatuslomake muista POST-pyynnöistä -->
+                <input type="hidden" name="log_filter" value="1">
 
-                <!-- Tapahtumatyyppisuodatin — vaalea alasvetovalikko -->
                 <select name="log_event" class="admin-select">
                     <option value="">Kaikki tapahtumat</option>
                     <?php foreach ($eventLabels as $key => $label): ?>
@@ -360,7 +332,6 @@ $dataStmt->close();
                     <?php endforeach; ?>
                 </select>
 
-                <!-- Päivämääräsuodattimet vierekkäin -->
                 <div class="admin-date-row">
                     <div>
                         <label class="admin-date-label">Alkamispäivämäärä</label>
@@ -372,11 +343,9 @@ $dataStmt->close();
                     </div>
                 </div>
 
-                <!-- Hae-nappi — auth-box button -tyyli, punainen ja täysleveä -->
                 <button type="submit">HAE 💀</button>
             </form>
 
-            <!-- Lokitaulukko scrollaavassa divissä — otsikkorivi pysyy paikallaan -->
             <div class="admin-log-scroll no-caret">
                 <table class="admin-table">
                     <thead>
@@ -402,20 +371,15 @@ $dataStmt->close();
                         <?php endif; ?>
                     </tbody>
                 </table>
-            </div><!-- .admin-log-scroll loppuu -->
+            </div>
 
-        </div><!-- .auth-box lokitapahtumat loppuu -->
+        </div>
 
-    </div><!-- .container loppuu -->
+    </div>
 
-    <!-- ============================================================ -->
-    <!-- MUOKKAUSMODAL — avautuu kun admin klikkaa HALLINTA-nappia      -->
-    <!-- Kolme osiota: roolin vaihto, salasanan palautus, tilin poisto -->
-    <!-- ============================================================ -->
     <div class="modal-overlay" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
         <div class="modal">
 
-            <!-- Modalin otsikko ja sulje-nappi -->
             <div class="modal-header">
                 <h2 id="adminModalTitle">Hallitse käyttäjää 🪓</h2>
                 <button class="modal-close" id="adminModalClose" aria-label="Sulje">✕</button>
@@ -423,21 +387,18 @@ $dataStmt->close();
 
             <div class="modal-body">
 
-                <!-- Virheilmoitus modalin yläosassa -->
                 <div class="modal-error" id="adminModalError"></div>
 
-                <!-- Käyttäjän tiedot — näytetään kenen tiliä hallitaan -->
                 <p class="admin-modal-user" id="adminModalUser"></p>
 
                 <div class="admin-modal-section no-caret">
                     <h3 class="admin-section-title">Roolin vaihto</h3>
-                    <!-- ROOLIN VAIHTO — admin voi vaihtaa käyttäjän roolin -->
                     <form id="adminRoleForm" method="POST" action="app/actions.php" autocomplete="off">
-                    <input type="hidden" name="action" value="admin_change_role"> <!-- Toiminto POST-datana -->
-                    <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>"> <!-- CSRF-suojaus -->
-                    <input type="hidden" name="target_user_id" id="roleTargetId" value=""> <!-- Kohdekäyttäjän id — täytetään JavaScriptillä -->
+                    <input type="hidden" name="action" value="admin_change_role">
+                    <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
+                    <input type="hidden" name="target_user_id" id="roleTargetId" value="">
 
-                    <div class="modal-error" id="roleMessage"></div> <!-- Vahvistus- tai virheilmoitus -->
+                    <div class="modal-error" id="roleMessage"></div>
 
                     <label>Rooli</label>
                     <select name="role" id="editRole" class="admin-select">
@@ -446,13 +407,12 @@ $dataStmt->close();
                     </select>
 
                     <div class="modal-footer">
-                        <button type="submit" class="btn-save" id="roleSubmit">VAIHDA ROOLI 👑</button> <!-- Alkuperäinen nappi -->
-                        <button type="submit" class="btn-save hidden" id="roleConfirm">VAHVISTA 👑</button> <!-- Vahvistusnappi — piilotettu CSS-luokalla, näytetään JS:llä kun admin klikkaa ensimmäisen kerran -->
+                        <button type="submit" class="btn-save" id="roleSubmit">VAIHDA ROOLI 👑</button>
+                        <button type="submit" class="btn-save hidden" id="roleConfirm">VAHVISTA 👑</button>
                     </div>
                     </form>
                 </div>
 
-           <!-- TILIN LUKITUS / AVAUS — admin voi lukita tai avata käyttäjätilin -->
                <div class="admin-modal-section no-caret">
                     <h3 class="admin-section-title">Tilin lukitus 🔒</h3>
                     <form id="adminLockForm" method="POST" action="app/actions.php" autocomplete="off">
@@ -471,42 +431,38 @@ $dataStmt->close();
                     </form>
                 </div>
 
-                <!-- TILIN POISTO — admin poistaa käyttäjän tilin pysyvästi -->
                 <div class="admin-modal-section no-caret">
                     <h3 class="admin-section-title">Tilin poistaminen 🪦</h3>
                     <form id="adminDeleteForm" method="POST" action="app/actions.php" autocomplete="off">
-                        <input type="hidden" name="action" value="admin_delete_user"> <!-- Toiminto POST-datana -->
-                        <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>"> <!-- CSRF-suojaus -->
-                        <input type="hidden" name="target_user_id" id="deleteTargetId" value=""> <!-- Kohdekäyttäjän id -->
+                        <input type="hidden" name="action" value="admin_delete_user">
+                        <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
+                        <input type="hidden" name="target_user_id" id="deleteTargetId" value="">
 
-                        <div class="modal-error" id="deleteMessage"></div> <!-- Vahvistus- tai virheilmoitus -->
+                        <div class="modal-error" id="deleteMessage"></div>
 
                         <label>Käyttäjänimi</label>
-                        <input type="text" name="confirm_username" id="deleteUsername" placeholder="" required autocomplete="off"> <!-- Tyhjä — admin kirjoittaa itse vahvistukseksi -->
+                        <input type="text" name="confirm_username" id="deleteUsername" placeholder="" required autocomplete="off">
 
                         <label>Sähköposti</label>
-                        <input type="email" name="confirm_email" id="deleteEmail" placeholder="" required autocomplete="off"> <!-- Tyhjä — admin kirjoittaa itse vahvistukseksi -->
+                        <input type="email" name="confirm_email" id="deleteEmail" placeholder="" required autocomplete="off">
 
-                        <!-- Varoitusteksti — JS täyttää käyttäjänimellä modalin avautuessa -->
                         <p class="admin-delete-warning" id="deleteWarning"></p>
 
-                        <!-- Poista ja peruuta napit -->
                         <div class="modal-footer">
                             <button type="button" class="btn-cancel" id="adminDeleteCancel">Peruuta</button>
-                            <button type="submit" class="btn-save admin-btn-danger" id="deleteSubmit">POISTA 🪦</button> <!-- Alkuperäinen nappi -->
-                            <button type="submit" class="btn-save admin-btn-danger hidden" id="deleteConfirm">VAHVISTA 🪦</button> <!-- Vahvistusnappi — piilotettu CSS-luokalla -->
+                            <button type="submit" class="btn-save admin-btn-danger" id="deleteSubmit">POISTA 🪦</button>
+                            <button type="submit" class="btn-save admin-btn-danger hidden" id="deleteConfirm">VAHVISTA 🪦</button>
                         </div>
                     </form>
                 </div>
 
-            </div><!-- .modal-body loppuu -->
-        </div><!-- .modal loppuu -->
-    </div><!-- .modal-overlay loppuu -->
+            </div>
+        </div>
+    </div>
         
-    <!-- JavaScriptit — UI-toiminnallisuudet -->
-    <script src="assets/js/ui.js"></script> <!-- Yleiset UI-toiminnot — viestien häivytys -->
-    <script src="assets/js/flatpickr.min.js"></script><!-- Flatpickr-kirjasto päivämäärävalitsimia varten — ladataan paikallisesti -->
-    <script src="assets/js/admin.js"></script> <!-- Admin-sivun omat toiminnot — haku, suodatus, modal -->
+    <script src="assets/js/ui.js"></script>
+    <script src="assets/js/flatpickr.min.js"></script>
+    <script src="assets/js/admin.js"></script>
 
 </body>
 </html>

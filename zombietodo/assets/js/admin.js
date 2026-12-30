@@ -1,40 +1,27 @@
 'use strict';
-// ================================
-// admin.js - Tämä tiedosto hoitaa admin-paneelin
-// ================================
+// admin.js — admin-paneelin toiminnot
 
-// ===========================================================
-// CSRF-TOKEN
-// Luetaan CSRF-token sivun head-osiossa olevasta meta-tagista
-// admin.php lisää tokenin sinne sivun latauksen yhteydessä
-// ===========================================================
 function getCSRF() {
     const meta = document.querySelector('meta[name="csrf-token"]');
     return meta ? meta.getAttribute('content') : '';
 }
 
-// ===========================================================
-// KÄYTTÄJÄLISTAN PÄIVITYS AJAXilla
-// Hakee partial-admin.php:ltä suodatetun käyttäjätaulukon
-// ja korvaa taulukon sisällön ilman sivulatausta
-// ===========================================================
+// Käyttäjälista
 async function refreshUsers(form) {
-    const scroll = document.querySelector('.admin-user-scroll'); // Scrollaava alue jossa taulukko on
+    const scroll = document.querySelector('.admin-user-scroll');
     if (!scroll) return;
 
-    const prevScroll = window.scrollY; // Tallennetaan scroll-positio
+    const prevScroll = window.scrollY;
 
     // Safari-korjaus — estää sivun hyppimisen päivityksen aikana
     const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
     if (isSafari) { scroll.style.height = scroll.offsetHeight + 'px'; scroll.style.overflow = 'hidden'; }
 
-    // Kootaan suodattimet FormDataan ja lisätään type-parametri
     const formData = new FormData(form);
-    formData.append('type', 'users'); // Kertoo partial-admin.php:lle mitä osiota haetaan
+    formData.append('type', 'users');
 
-    showLoading(); // ui.js — näytetään latausindikaattori kyselyn ajaksi
+    showLoading();
     try {
-        // Lähetetään suodattimet POST-pyyntönä
         const res = await fetch('app/partial-admin.php', {
             method: 'POST',
             headers: { 'X-CSRF-Token': getCSRF() },
@@ -42,38 +29,31 @@ async function refreshUsers(form) {
         });
 
         const html = await res.text();
-        scroll.innerHTML = html; // Korvataan taulukon sisältö
+        scroll.innerHTML = html;
     } finally {
-        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
-        if (isSafari) { scroll.style.height = ''; scroll.style.overflow = ''; }// Safari-korjaus palautus
+        hideLoading();
+        if (isSafari) { scroll.style.height = ''; scroll.style.overflow = ''; }
     }
 
-    // Palautetaan scroll-positio
     requestAnimationFrame(function() {
         requestAnimationFrame(function() { window.scrollTo(0, prevScroll); });
     });
 }
 
-// ===========================================================
-// LOKITAPAHTUMIEN PÄIVITYS AJAXilla
-// Hakee partial-admin.php:ltä suodatetun lokitaulukon
-// ja korvaa taulukon sisällön ilman sivulatausta
-// ===========================================================
+// Lokitapahtumat
 async function refreshLogs(form) {
-    const scroll = document.querySelector('.admin-log-scroll'); // Scrollaava alue jossa taulukko on
+    const scroll = document.querySelector('.admin-log-scroll');
     if (!scroll) return;
 
-    const prevScroll = window.scrollY; // Tallennetaan scroll-positio
+    const prevScroll = window.scrollY;
 
     // Safari-korjaus — estää sivun hyppimisen päivityksen aikana
     const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
     if (isSafari) { scroll.style.height = scroll.offsetHeight + 'px'; scroll.style.overflow = 'hidden'; }
 
-    // Kootaan suodattimet FormDataan ja lisätään type-parametri
     const formData = new FormData(form);
-    formData.append('type', 'logs'); // Kertoo partial-admin.php:lle mitä osiota haetaan
+    formData.append('type', 'logs');
 
-   // Liitetään käyttäjälistan hakuarvo lokipyyntöön — turvallisesti, jos kenttää ei löydy
     const userFilterInput = document.querySelector('input[name="user_filter"]');
     const userForm = userFilterInput ? userFilterInput.closest('form') : null;
     const userSearch = userForm ? userForm.querySelector('input[name="user_search"]') : null;
@@ -81,9 +61,8 @@ async function refreshLogs(form) {
         formData.append('user_search', userSearch.value);
     }
 
-    showLoading(); // ui.js — näytetään latausindikaattori kyselyn ajaksi
+    showLoading();
     try {
-        // Lähetetään suodattimet POST-pyyntönä
         const res = await fetch('app/partial-admin.php', {
             method: 'POST',
             headers: { 'X-CSRF-Token': getCSRF() },
@@ -91,61 +70,47 @@ async function refreshLogs(form) {
         });
 
         const html = await res.text();
-        scroll.innerHTML = html; // Korvataan taulukon sisältö
+        scroll.innerHTML = html;
     } finally {
-        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
-        if (isSafari) { scroll.style.height = ''; scroll.style.overflow = ''; }// Safari-korjaus palautus
+        hideLoading();
+        if (isSafari) { scroll.style.height = ''; scroll.style.overflow = ''; }
     }
 
-    // Palautetaan scroll-positio
     requestAnimationFrame(function() {
         requestAnimationFrame(function() { window.scrollTo(0, prevScroll); });
     });
 }
 
-// ===========================================================
-// LOMAKKEIDEN KIINNITYS
-// Kaapataan HAE-nappien lomakkeet ja lähetetään AJAXilla
-// ===========================================================
+// Suodatuslomakkeet lähetetään ilman sivulatausta
 function setupAdminForms() {
-    // Etsitään lomakkeet piilotetun tunnistekentän perusteella
     const forms = document.querySelectorAll('form');
 
     forms.forEach(function(form) {
-        // Käyttäjäsuodatuslomake — tunnistetaan user_filter-piilokentästä
         if (form.querySelector('input[name="user_filter"]')) {
             form.addEventListener('submit', function(e) {
-                e.preventDefault(); // Estetään normaali sivulataus
+                e.preventDefault();
                 refreshUsers(form);
             });
         }
 
-        // Lokisuodatuslomake — tunnistetaan log_filter-piilokentästä
         if (form.querySelector('input[name="log_filter"]')) {
             form.addEventListener('submit', function(e) {
-                e.preventDefault(); // Estetään normaali sivulataus
+                e.preventDefault();
                 refreshLogs(form);
             });
         }
     });
 }
 
-// ===========================================================
-// ADMIN INTRO ANIMAATIO
-// ===========================================================
-// Funktio joka hoitaa admin-paneelin tervetuloanimaation
+// Sisääntuloanimaatio
 function startAdminIntro() {
 
-    // Haetaan intro-elementti HTML:stä
     const intro = document.getElementById('adminIntro');
 
-    // Lopetetaan funktio jos intro-elementtiä ei löydy
     if (!intro) return;
 
-    // Haetaan status-tekstielementti introsta
     const status = intro.querySelector('.admin-status');
 
-    // Tekstit joita näytetään vuorotellen intro-animaation aikana
     const messages = [
         'Loading containment systems...',
         'Scanning infected database...',
@@ -153,37 +118,28 @@ function startAdminIntro() {
         'Access granted...'
     ];
 
-    // Aloitetaan ensimmäisestä viestistä
     let i = 0;
 
-    // Vaihdetaan status-tekstiä tietyin väliajoin
     const interval = setInterval(function() {
 
-        // Siirrytään seuraavaan viestiin
         i++;
 
-        // Lopetetaan animaation tekstinvaihto kun kaikki viestit on näytetty
         if (i >= messages.length) {
             clearInterval(interval);
             return;
         }
 
-        // Päivitetään näkyvä status-teksti
         status.textContent = messages[i];
 
     }, 700);
 
-    // Poistetaan intro-elementti lopuksi kokonaan DOM:ista
     setTimeout(function() {
         intro.remove();
     }, 5000);
 }
 
-// ===========================================================
-// FLATPICKR-PÄIVÄMÄÄRÄVALITSIMET
-// Alustetaan Flatpickr-kirjasto lokitapahtumien input-kenttiin
-// ===========================================================
-const finnishLocale = { // Määritellään suomenkieliset nimet ja viikon aloituspäivä
+// Päivämäärävalitsimet
+const finnishLocale = {
     firstDayOfWeek: 1,
     weekdays: {
         shorthand: ['Su','Ma','Ti','Ke','To','Pe','La'],
@@ -197,138 +153,100 @@ const finnishLocale = { // Määritellään suomenkieliset nimet ja viikon aloit
 };
 flatpickr('#logFrom', {
     dateFormat: 'd.m.Y',
-    allowInput: false, //Estää manuaalisen syötteen, pakottaa käyttämään datepickeria
-    static: true, // Estää datepickerin hyppimisen, pitää sen paikallaan
-    disableMobile: true, // Estää mobiililaitteiden omien datepickereiden käytön
+    allowInput: false,
+    static: true,
+    disableMobile: true,
     altInput: true, 
     altFormat: 'd.m.Y',
-    locale: finnishLocale // Asetetaan suomenkieliset nimet ja viikon aloituspäivä
+    locale: finnishLocale
 });
 
 flatpickr('#logTo', {
     dateFormat: 'd.m.Y',
-    allowInput: false, //Estää manuaalisen syötteen, pakottaa käyttämään datepickeria
-    static: true, // Estää datepickerin hyppimisen, pitää sen paikallaan
-    disableMobile: true, // Estää mobiililaitteiden omien datepickereiden käytön
+    allowInput: false,
+    static: true,
+    disableMobile: true,
     altInput: true,
     altFormat: 'd.m.Y',    
-    locale: finnishLocale // Asetetaan suomenkieliset nimet ja viikon aloituspäivä
+    locale: finnishLocale
 });
 
-// ===========================================================
-// ADMIN-MODALIN AVAUS
-// Kun admin klikkaa HALLINTA-nappia, luetaan käyttäjän tiedot
-// taulukon riviltä ja täytetään modalin kentät
-// ===========================================================
+// Hallintaikkunan avaus
 document.addEventListener('click', function(e) {
-    const btn = e.target.closest('.admin-btn-edit:not(.invite-revoke)'); // Etsitään klikattu HALLINTA-nappi. Kutsun PERU-nappi käsitellään erikseen
-    if (!btn) return; // Jos klikattiin muualle, ei tehdä mitään
+    const btn = e.target.closest('.admin-btn-edit:not(.invite-revoke)');
+    if (!btn) return;
 
-    const row = btn.closest('tr'); // Haetaan taulukon rivi jossa nappi on
-    const id = btn.dataset.id; // Luetaan käyttäjän id data-attribuutista
-    const username = row.querySelector('td:nth-child(1)').textContent.replace('🔒', '').trim(); // Käyttäjänimi ensimmäisestä sarakkeesta — poistetaan mahdollinen lukkomerkki
-    const email = row.querySelector('td:nth-child(2)').textContent; // Sähköposti toisesta sarakkeesta
-    const role = row.querySelector('td:nth-child(3)').textContent.trim().toLowerCase(); // Rooli kolmannesta sarakkeesta
+    const row = btn.closest('tr');
+    const id = btn.dataset.id;
+    const username = row.querySelector('td:nth-child(1)').textContent.replace('🔒', '').trim();
+    const email = row.querySelector('td:nth-child(2)').textContent;
+    const role = row.querySelector('td:nth-child(3)').textContent.trim().toLowerCase();
 
-    // Tilin lukitus — luetaan tila napista ja asetetaan teksti + napin teksti sen mukaan
     const isLocked = btn.dataset.locked === '1';
     const lockStatusEl = document.getElementById('lockStatus');
     lockStatusEl.textContent = isLocked
         ? 'Käyttäjän ' + username + ' tili on tällä hetkellä lukittu. Käyttäjä ei voi kirjautua sisään.'
         : 'Käyttäjän ' + username + ' tili on tällä hetkellä auki. Käyttäjä voi kirjautua normaalisti.';
-    lockStatusEl.classList.toggle('is-locked', isLocked); // Punainen tyyli vain kun lukittu
+    lockStatusEl.classList.toggle('is-locked', isLocked);
     document.getElementById('lockSubmit').textContent = isLocked ? 'AVAA 🔓' : 'LUKITSE 🔒';
 
-    // Täytetään kohde-id:t kaikkiin lomakkeisiin
-    document.getElementById('roleTargetId').value = id;   // Roolin vaihdon kohde
-    document.getElementById('lockTargetId').value = id;   // Tilin lukituksen kohde
-    document.getElementById('deleteTargetId').value = id; // Tilin poiston kohde
+    document.getElementById('roleTargetId').value = id;
+    document.getElementById('lockTargetId').value = id;
+    document.getElementById('deleteTargetId').value = id;
 
-    // Täytetään modalin näkyvät kentät
-    document.getElementById('adminModalUser').textContent = username + ' — ' + email; // Kenen tiliä hallitaan
-    document.getElementById('editRole').value = role === 'admin' ? 'admin' : 'user';  // Nykyinen rooli valitsimeen
+    document.getElementById('adminModalUser').textContent = username + ' — ' + email;
+    document.getElementById('editRole').value = role === 'admin' ? 'admin' : 'user';
 
-    // Tilin poiston kentät — tyhjät, placeholder näyttää odotetun arvon
-    document.getElementById('deleteUsername').value = '';             // Tyhjä — admin kirjoittaa itse vahvistukseksi
-    document.getElementById('deleteUsername').placeholder = username; // Vihje mitä pitää kirjoittaa
-    document.getElementById('deleteEmail').value = '';                // Tyhjä — admin kirjoittaa itse vahvistukseksi
-    document.getElementById('deleteEmail').placeholder = email;      // Vihje mitä pitää kirjoittaa
+    document.getElementById('deleteUsername').value = '';
+    document.getElementById('deleteUsername').placeholder = username;
+    document.getElementById('deleteEmail').value = '';
+    document.getElementById('deleteEmail').placeholder = email;
 
-    // Varoitusteksti tilin poistoon
     document.getElementById('deleteWarning').textContent = 'Oletko varma, että haluat poistaa käyttäjän ' + username + '? Tätä toimintoa ei voi peruuttaa.';
 
-    // Tyhjennetään kaikki viestikentät edelliseltä avaukselta
     document.getElementById('adminModalError').textContent = '';
     document.getElementById('roleMessage').textContent = '';
     document.getElementById('lockMessage').textContent = '';
     document.getElementById('deleteMessage').textContent = '';
 
-    // Palautetaan napit alkutilaan — piilotetaan vahvistusnapit, näytetään alkuperäiset
     resetConfirmButtons();
 
-    // Avataan modal
-    document.getElementById('adminModal').classList.add('open'); // Näytetään modal
-    document.body.classList.add('modal-open'); // Lukitaan taustasivun skrollaus
+    document.getElementById('adminModal').classList.add('open');
+    document.body.classList.add('modal-open');
 });
 
-// ===========================================================
-// VAHVISTUSNAPPIEN NOLLAUS
-// Palauttaa kaikki napit alkutilaan — kutsutaan modalin
-// avautuessa ja sulkeutuessa
-// Käytetään CSS-luokkaa 'hidden' inline-tyylien sijaan
-// CSP-yhteensopivuuden vuoksi (Content-Security-Policy
-// estää inline style -attribuuttien käytön)
-// ===========================================================
+// Vahvistusnappien nollaus
 function resetConfirmButtons() {
-    // Roolin vaihto — näytetään alkuperäinen, piilotetaan vahvistus
     document.getElementById('roleSubmit').classList.remove('hidden');
     document.getElementById('roleConfirm').classList.add('hidden');
 
-    // Tilin lukitus — näytetään alkuperäinen, piilotetaan vahvistus
     document.getElementById('lockSubmit').classList.remove('hidden');
     document.getElementById('lockConfirm').classList.add('hidden');
 
-    // Tilin poisto — näytetään alkuperäinen, piilotetaan vahvistus
     document.getElementById('deleteSubmit').classList.remove('hidden');
     document.getElementById('deleteConfirm').classList.add('hidden');
 }
 
-// ===========================================================
-// ADMIN-MODALIN SULKEMINEN
-// Modal sulkeutuu X-napista, peruuta-napista, taustan
-// klikkauksesta tai ESC-näppäimestä
-// ===========================================================
+// Hallintaikkunan sulkeminen
 function closeAdminModal() {
-    document.getElementById('adminModal').classList.remove('open'); // Piilotetaan modal
-    document.body.classList.remove('modal-open'); // Vapautetaan taustasivun skrollaus
-    resetConfirmButtons(); // Palautetaan napit alkutilaan seuraavaa avausta varten
+    document.getElementById('adminModal').classList.remove('open');
+    document.body.classList.remove('modal-open');
+    resetConfirmButtons();
 }
 
-// X-nappi modalin oikeassa yläkulmassa
 document.getElementById('adminModalClose').addEventListener('click', closeAdminModal);
 
-// Peruuta-nappi tilin poisto -osiossa
 document.getElementById('adminDeleteCancel').addEventListener('click', closeAdminModal);
 
-// Klikkaus tummaan taustaan modalin ulkopuolelle
 document.getElementById('adminModal').addEventListener('click', function(e) {
-    if (e.target === this) closeAdminModal(); // Suljetaan vain jos klikattiin taustaa eikä modalin sisältöä
+    if (e.target === this) closeAdminModal();
 });
 
-// ESC-näppäin sulkee modalin
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') closeAdminModal();
 });
 
-// ===========================================================
-// LOMAKKEIDEN VAHVISTUSLOGIIKKA
-// Ensimmäinen klikkaus näyttää vahvistusviestin ja vaihtaa
-// napin — toinen klikkaus lähettää lomakkeen backendiin
-// Käytetään classList.contains/add/remove -metodeja
-// inline-tyylien sijaan CSP-yhteensopivuuden vuoksi
-// ===========================================================
-
-// Admin-modalin viestien yhteinen häivytysajastin — tyhjentää kaikki kolme viestikenttää 8 s kuluttua (sama aika kuin ui.js)
+// Ensimmäinen klikkaus pyytää vahvistuksen, toinen lähettää lomakkeen
 let modalMessageTimer = null;
 function scheduleModalMessageClear() {
     clearTimeout(modalMessageTimer);
@@ -340,13 +258,12 @@ function scheduleModalMessageClear() {
     }, 8000);
 }
 
-// ROOLIN VAIHTO — vahvistus ennen lähetystä, sitten AJAX-lähetys
+// Roolin vaihto
 document.getElementById('adminRoleForm').addEventListener('submit', async function(e) {
-    e.preventDefault(); // Estetään aina normaali lähetys — hoidetaan fetchillä
+    e.preventDefault();
     const confirmBtn = document.getElementById('roleConfirm');
     const roleMessage = document.getElementById('roleMessage');
 
-    // Ensimmäinen klikkaus — näytetään vahvistusviesti (punainen varoitus) ja vaihdetaan nappi
     if (confirmBtn.classList.contains('hidden')) {
         const roleSelect = document.getElementById('editRole');
         const roleText = roleSelect.options[roleSelect.selectedIndex].text;
@@ -357,9 +274,8 @@ document.getElementById('adminRoleForm').addEventListener('submit', async functi
         return;
     }
 
-    // Toinen klikkaus — lähetetään lomake AJAXilla
     const formData = new FormData(this);
-    showLoading(); // ui.js — näytetään latausindikaattori tallennuksen ajaksi
+    showLoading();
     try {
         const res = await fetch('app/actions.php', {
             method: 'POST',
@@ -370,23 +286,23 @@ document.getElementById('adminRoleForm').addEventListener('submit', async functi
 
         if (data.success) {
             roleMessage.textContent = data.message || 'Rooli vaihdettu.';
-            roleMessage.classList.add('is-success'); // Vihreä onnistumiselle
+            roleMessage.classList.add('is-success');
         } else {
             roleMessage.textContent = data.error || 'Toiminto epäonnistui.';
-            roleMessage.classList.remove('is-success'); // Punainen virheelle
+            roleMessage.classList.remove('is-success');
         }
 
-        scheduleModalMessageClear(); // Häivytetään viesti 8 s kuluttua
+        scheduleModalMessageClear();
         resetConfirmButtons();
 
       if (data.success) {
             const userFilterInput = document.querySelector('input[name="user_filter"]');
             const userForm = userFilterInput ? userFilterInput.closest('form') : null;
-            if (userForm) refreshUsers(userForm); // Päivitetään käyttäjälista taustalla
+            if (userForm) refreshUsers(userForm);
 
             const logFilterInput = document.querySelector('input[name="log_filter"]');
             const logForm = logFilterInput ? logFilterInput.closest('form') : null;
-            if (logForm) refreshLogs(logForm); // Päivitetään lokitaulukko taustalla
+            if (logForm) refreshLogs(logForm);
         }
     } catch (err) {
         roleMessage.textContent = 'Verkkovirhe. Yritä uudelleen.';
@@ -394,17 +310,16 @@ document.getElementById('adminRoleForm').addEventListener('submit', async functi
         scheduleModalMessageClear();
         resetConfirmButtons();
     } finally {
-        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
+        hideLoading();
     }
 });
 
-// TILIN LUKITUS / AVAUS — vahvistus ennen lähetystä, sitten AJAX-lähetys
+// Tilin lukitus ja avaus
 document.getElementById('adminLockForm').addEventListener('submit', async function(e) {
-    e.preventDefault(); // Estetään aina normaali lähetys — hoidetaan fetchillä
+    e.preventDefault();
     const confirmBtn = document.getElementById('lockConfirm');
     const lockMessage = document.getElementById('lockMessage');
 
-    // Ensimmäinen klikkaus — näytetään vahvistusviesti ja vaihdetaan nappi
     if (confirmBtn.classList.contains('hidden')) {
         const username = document.getElementById('adminModalUser').textContent.split(' — ')[0];
         lockMessage.textContent = 'Vahvista tilin lukitustilan muutos käyttäjälle ' + username + '.';
@@ -413,9 +328,8 @@ document.getElementById('adminLockForm').addEventListener('submit', async functi
         return;
     }
 
-    // Toinen klikkaus — lähetetään lomake AJAXilla
     const formData = new FormData(this);
-    showLoading(); // ui.js — näytetään latausindikaattori tallennuksen ajaksi
+    showLoading();
     try {
         const res = await fetch('app/actions.php', {
             method: 'POST',
@@ -426,33 +340,32 @@ document.getElementById('adminLockForm').addEventListener('submit', async functi
 
         if (data.success) {
             lockMessage.textContent = data.message || 'Lukitustila muutettu.';
-            lockMessage.classList.add('is-success'); // Vihreä onnistumiselle
+            lockMessage.classList.add('is-success');
 
-            // Päivitetään modalin tilateksti ja napin teksti backendin palauttaman uuden tilan mukaan
             const username = document.getElementById('adminModalUser').textContent.split(' — ')[0];
             const isLocked = data.locked === 1;
             const lockStatusEl = document.getElementById('lockStatus');
             lockStatusEl.textContent = isLocked
                 ? 'Käyttäjän ' + username + ' tili on tällä hetkellä lukittu. Käyttäjä ei voi kirjautua sisään.'
                 : 'Käyttäjän ' + username + ' tili on tällä hetkellä auki. Käyttäjä voi kirjautua normaalisti.';
-            lockStatusEl.classList.toggle('is-locked', isLocked); // Punainen tyyli vain kun lukittu
+            lockStatusEl.classList.toggle('is-locked', isLocked);
             document.getElementById('lockSubmit').textContent = isLocked ? 'AVAA 🔓' : 'LUKITSE 🔒';
         } else {
             lockMessage.textContent = data.error || 'Toiminto epäonnistui.';
-            lockMessage.classList.remove('is-success'); // Punainen virheelle
+            lockMessage.classList.remove('is-success');
         }
 
-        scheduleModalMessageClear(); // Häivytetään viesti 8 s kuluttua
+        scheduleModalMessageClear();
         resetConfirmButtons();
 
         if (data.success) {
             const userFilterInput = document.querySelector('input[name="user_filter"]');
             const userForm = userFilterInput ? userFilterInput.closest('form') : null;
-            if (userForm) refreshUsers(userForm); // Päivitetään käyttäjälista taustalla
+            if (userForm) refreshUsers(userForm);
 
             const logFilterInput = document.querySelector('input[name="log_filter"]');
             const logForm = logFilterInput ? logFilterInput.closest('form') : null;
-            if (logForm) refreshLogs(logForm); // Päivitetään lokitaulukko taustalla
+            if (logForm) refreshLogs(logForm);
         }
     } catch (err) {
         lockMessage.textContent = 'Verkkovirhe. Yritä uudelleen.';
@@ -460,17 +373,16 @@ document.getElementById('adminLockForm').addEventListener('submit', async functi
         scheduleModalMessageClear();
         resetConfirmButtons();
     } finally {
-        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
+        hideLoading();
     }
 });
 
-// TILIN POISTO — vahvistus ennen lähetystä, sitten AJAX-lähetys
+// Tilin poisto
 document.getElementById('adminDeleteForm').addEventListener('submit', async function(e) {
-    e.preventDefault(); // Estetään aina normaali lähetys — hoidetaan fetchillä
+    e.preventDefault();
     const confirmBtn = document.getElementById('deleteConfirm');
     const deleteMessage = document.getElementById('deleteMessage');
 
-    // Ensimmäinen klikkaus — näytetään vahvistusviesti ja vaihdetaan nappi
     if (confirmBtn.classList.contains('hidden')) {
         const username = document.getElementById('adminModalUser').textContent.split(' — ')[0];
         deleteMessage.textContent = 'Käyttäjä ' + username + ' poistetaan pysyvästi. Vahvista toiminto.';
@@ -479,9 +391,8 @@ document.getElementById('adminDeleteForm').addEventListener('submit', async func
         return;
     }
 
-    // Toinen klikkaus — lähetetään lomake AJAXilla
     const formData = new FormData(this);
-    showLoading(); // ui.js — näytetään latausindikaattori poiston ajaksi
+    showLoading();
     try {
         const res = await fetch('app/actions.php', {
             method: 'POST',
@@ -492,9 +403,8 @@ document.getElementById('adminDeleteForm').addEventListener('submit', async func
 
         if (data.success) {
             deleteMessage.textContent = data.message || 'Käyttäjä poistettu.';
-            deleteMessage.classList.add('is-success'); // Vihreä onnistumiselle
+            deleteMessage.classList.add('is-success');
 
-            // Käyttäjä poistettu — tyhjennetään modalin tiedot ettei ne viittaa poistettuun
             document.getElementById('adminModalUser').textContent = '';
             document.getElementById('roleTargetId').value = '';
             document.getElementById('lockTargetId').value = '';
@@ -506,17 +416,17 @@ document.getElementById('adminDeleteForm').addEventListener('submit', async func
 
             const userFilterInput = document.querySelector('input[name="user_filter"]');
             const userForm = userFilterInput ? userFilterInput.closest('form') : null;
-            if (userForm) refreshUsers(userForm); // Päivitetään käyttäjälista taustalla
+            if (userForm) refreshUsers(userForm);
 
             const logFilterInput = document.querySelector('input[name="log_filter"]');
             const logForm = logFilterInput ? logFilterInput.closest('form') : null;
-            if (logForm) refreshLogs(logForm); // Päivitetään lokitaulukko taustalla
+            if (logForm) refreshLogs(logForm);
         } else {
             deleteMessage.textContent = data.error || 'Toiminto epäonnistui.';
-            deleteMessage.classList.remove('is-success'); // Virheelle ei vihreää
+            deleteMessage.classList.remove('is-success');
         }
 
-        scheduleModalMessageClear(); // Häivytetään viesti 8 s kuluttua
+        scheduleModalMessageClear();
         resetConfirmButtons();
     } catch (err) {
         deleteMessage.textContent = 'Verkkovirhe. Yritä uudelleen.';
@@ -524,23 +434,18 @@ document.getElementById('adminDeleteForm').addEventListener('submit', async func
         scheduleModalMessageClear();
         resetConfirmButtons();
     } finally {
-        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
+        hideLoading();
     }
 });
 
-// ===========================================================
-// KUTSUT
-// Kutsun lähetys sähköpostilla sekä avoimien kutsujen lista
-// ja peruminen. Oikeudet tarkistetaan palvelimella.
-// ===========================================================
+// Kutsut
 const inviteMessage = document.getElementById('inviteMessage');
 
 function showInviteMessage(text, ok) {
     inviteMessage.textContent = text;
-    inviteMessage.classList.toggle('is-success', ok); // Vihreä onnistumiselle, punainen virheelle
+    inviteMessage.classList.toggle('is-success', ok);
 }
 
-// Hakee avoimet kutsut taulukkoon
 async function refreshInvites() {
     const list = document.getElementById('inviteList');
     const formData = new FormData();
@@ -558,15 +463,13 @@ async function refreshInvites() {
     }
 }
 
-// Päivitetään lokitaulukko, jotta uusi tapahtuma näkyy heti
 function refreshLogTable() {
     const input = document.querySelector('input[name="log_filter"]');
     if (input) refreshLogs(input.closest('form'));
 }
 
-// Lähettää kutsutoiminnon palvelimelle ja palauttaa JSON-vastauksen
 async function postInvite(formData) {
-    showLoading(true); // Sähköpostin lähetys voi kestää hetken
+    showLoading(true);
     try {
         const res = await fetch('app/actions.php', {
             method: 'POST',
@@ -577,11 +480,10 @@ async function postInvite(formData) {
     } catch (err) {
         return { success: false, error: 'Verkkovirhe. Yritä uudelleen.' };
     } finally {
-        hideLoading(); // Piilotetaan aina, myös virheen sattuessa
+        hideLoading();
     }
 }
 
-// KUTSUN LÄHETYS
 document.getElementById('inviteForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const data = await postInvite(new FormData(this));
@@ -592,7 +494,7 @@ document.getElementById('inviteForm').addEventListener('submit', async function(
     refreshLogTable();
 });
 
-// KUTSUN PERUMINEN — ensimmäinen klikkaus pyytää vahvistuksen, toinen peruu
+// Kutsun peruminen
 document.getElementById('inviteList').addEventListener('click', async function(e) {
     const btn = e.target.closest('.invite-revoke');
     if (!btn) return;
@@ -612,10 +514,7 @@ document.getElementById('inviteList').addEventListener('click', async function(e
     if (data.success) refreshLogTable();
 });
 
-// ===========================================================
-// KÄYNNISTYS
-// Kiinnitetään tapahtumat kun sivu on latautunut
-// ===========================================================
+// Käynnistys
 setupAdminForms();
 startAdminIntro();
 refreshInvites();

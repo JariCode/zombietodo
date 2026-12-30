@@ -108,48 +108,41 @@ if ($activeOperationId !== null) {
 <!DOCTYPE html>
 <html lang="fi">
 <head>
-    <meta charset="UTF-8"> <!-- Merkistö — tukee suomen kielen merkkejä -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Skaalautuu eri laitteille -->
-    <meta name="csrf-token" content="<?= clean(generateCSRFToken()) ?>"> <!-- CSRF-token tasks.js:ää varten -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= clean(generateCSRFToken()) ?>">
     <title>Zombie To-Do</title>
     <meta name="description" content="Zombie To-Do — hallitse tehtäväsi ja selviä apokalypsistä.">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png"> <!-- Selaimen välilehden ikoni -->
-    <link rel="stylesheet" href="assets/css/flatpickr.min.css"> <!-- Flatpickr päivämäärävalitsimen oletustyylit -->
-    <link rel="stylesheet" href="assets/css/style.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/style.css') ?>"> <!-- Sovelluksen omat tyylit. Tämä oltava viimeisenä. Versioparametri estää selainta näyttämästä vanhaa CSS:ää välimuistista tiedoston muuttuessa -->
+    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="stylesheet" href="assets/css/flatpickr.min.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/style.css') ?>">
 </head>
 <body>
-    <!-- Veri-overlay — peittää sivun punaisella efektillä, käytetään kun tehtävä merkitään valmiiksi -->
     <div class="blood-overlay" id="bloodOverlay"></div>
     
-    <!-- Veriantimaatio — valuu sivun yläreunasta ja häviää -->
     <div class="blood"></div>
 
-    <!-- Pääkontaineri joka sisältää kaikki sivun elementit -->
     <div class="container no-caret">
 
-        <!-- Herokuva — suuri kuva joka esittelee sovelluksen teeman -->
         <img src="assets/img/Herokuva.webp" class="hero" alt="Zombie To-Do" width="1200" height="630" fetchpriority="high">
 
-        <!-- Yläpalkki — tervetuloviesti ja navigointilinkit -->
         <div class="header-bar">
-            <span class="welcome-text">Tervetuloa, <?= clean($_SESSION['username']) ?>!</span> <!-- Näytetään kirjautuneen käyttäjän nimi turvallisesti -->
+            <span class="welcome-text">Tervetuloa, <?= clean($_SESSION['username']) ?>!</span>
             <div class="header-links">
-                <a href="profile.php" class="header-link">Muokkaa&nbsp;tietoja&nbsp;🧟‍♀️</a> <!-- Linkki profiilisivulle — GET on ok koska vain avataan sivu -->
-                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?><!-- Näytetään admin-linkki vain jos käyttäjällä on admin-rooli -->
-                    <a href="admin.php" class="header-link">Admin&#8209;paneeli&nbsp;⚙️</a> <!-- Linkki admin-sivulle — GET on ok koska vain avataan sivu -->
+                <a href="profile.php" class="header-link">Muokkaa&nbsp;tietoja&nbsp;🧟‍♀️</a>
+                <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                    <a href="admin.php" class="header-link">Admin&#8209;paneeli&nbsp;⚙️</a>
                 <?php endif; ?>
-                <form method="POST" action="app/actions.php" data-loading> <!-- POST koska uloskirjautuminen muuttaa istunnon tilaa -->
-                    <input type="hidden" name="action" value="logout"> <!-- Toiminto POST-datana URL:n sijaan -->
-                    <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>"> <!-- CSRF-suojaus — estää ulkopuolisen kirjaamasta käyttäjän ulos -->
+                <form method="POST" action="app/actions.php" data-loading>
+                    <input type="hidden" name="action" value="logout">
+                    <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
                     <button type="submit" class="header-link">Kirjaudu&nbsp;ulos&nbsp;❌</button>
                 </form>
             </div>
         </div>
 
-        <!-- Pääotsikko -->
         <h1>ZOMBIE TO-DO</h1>
 
-        <!-- Virheilmoitus. Näytetään vain jos virheitä on -->
         <?php if (!empty($_SESSION['error'])): ?>
             <div class="auth-error">
                 <?= clean($_SESSION['error']); ?>
@@ -157,7 +150,6 @@ if ($activeOperationId !== null) {
             </div>
         <?php endif; ?>
 
-        <!-- Onnistumisilmoitus. Esim. tehtävä lisätty -->
         <?php if (!empty($_SESSION['success'])): ?>
             <div class="auth-success">
                 <?= clean($_SESSION['success']); ?>
@@ -165,7 +157,6 @@ if ($activeOperationId !== null) {
             </div>
         <?php endif; ?>
 
-        <!-- OPERAATIOVALITSIN — valitsee mitkä tehtävät näkyvät alla -->
         <?php if (!empty($operations)): ?>
         <div class="operation-bar">
             <div class="operation-select-wrap" id="operationSelectWrap">
@@ -193,18 +184,15 @@ if ($activeOperationId !== null) {
         <?php endif; ?>
 
         <?php if ($activeOperationId !== null): ?>
-        <!-- Tehtävälista -->
         <div class="todo-box">
 
-            <!-- Uuden tehtävän lisäyslomake -->
             <form class="input-area" action="app/actions.php" method="POST">
                 <input type="hidden" name="action" value="add">
-                <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>"><!-- CSRF-suojaus — estää ulkopuolisen lisäämästä tehtäviä käyttäjälle -->
+                <input type="hidden" name="csrf_token" value="<?= clean(generateCSRFToken()) ?>">
                 <input type="text" name="task" placeholder="Lisää tehtävä... ennen kuin kuolleet nousevat!" required autocomplete="off" maxlength="255">
                 <button type="submit">Lisää</button>
             </form>
 
-            <!-- EI ALOITETUT -->
             <h2 class="section-title not-started">🧠 Ei aloitetut</h2>
             <div class="task-list">
             <?php while ($task = $notStarted->fetch_assoc()): ?>
@@ -223,7 +211,6 @@ if ($activeOperationId !== null) {
             <?php endwhile; ?>
             </div>
 
-            <!-- KÄYNNISSÄ -->
             <h2 class="section-title in-progress">🪓 Käynnissä</h2>
             <div class="task-list">
             <?php while ($task = $inProgress->fetch_assoc()): ?>
@@ -246,7 +233,6 @@ if ($activeOperationId !== null) {
             <?php endwhile; ?>
             </div>
 
-            <!-- VALMIIT -->
             <h2 class="section-title done-title">🪦 Valmiit</h2>
             <div class="task-list">
             <?php while ($task = $doneTasks->fetch_assoc()): ?>
@@ -273,15 +259,13 @@ if ($activeOperationId !== null) {
             <?php endwhile; ?>
             </div>
 
-        </div><!-- .todo-box loppuu -->
+        </div>
 
-        <!-- Kooste-nappi — todo-boxin ulkopuolella jotta AJAX-päivitys ei poista sitä -->
         <button type="button" id="openKooste" class="kooste-btn">📊 Näytä kooste</button>
         <?php endif; ?>
 
-    </div><!-- .container loppuu-->
+    </div>
 
-    <!-- Muokkausmodal — avautuu kun käyttäjä klikkaa ✏️-nappia -->
     <div class="modal-overlay" id="editModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal">
             <div class="modal-header">
@@ -289,7 +273,7 @@ if ($activeOperationId !== null) {
                 <button class="modal-close" id="modalClose" aria-label="Sulje">✕</button>
             </div>
             <div class="modal-body">
-                <div class="modal-error" id="modalError"></div> <!-- Virheilmoitus modalin sisällä -->
+                <div class="modal-error" id="modalError"></div>
                 <div>
                     <label for="editText">Tehtävä 🧠</label>
                     <textarea id="editText" placeholder="Tehtävän kuvaus..." maxlength="255" required></textarea>
@@ -301,15 +285,10 @@ if ($activeOperationId !== null) {
                     </div>
                     <div>
                         <label for="editParent">Päätehtävä</label>
-                        <!-- Valitsin pidetään sisennettynä (avattu pudotusvalikko), mutta suljetun
-                             napin oma teksti piilotetaan CSS:llä (ks. .modal-select-wrap) ja sen
-                             päällä näytetään siisti, sisennyksetön teksti #editParentLabelissa. -->
                         <div class="modal-select-wrap">
                             <select id="editParent" class="modal-select"></select>
                             <span id="editParentLabel" class="modal-select-label" aria-hidden="true"></span>
                         </div>
-                        <!-- Kaikki mahdolliset päätehtäväoptiot varastossa. JS kopioi nämä valikkoon
-                             joka avauksella ja jättää muokattavan tehtävän itsensä pois. -->
                         <template id="parentOptionsStore">
                             <option value="0">— Ei päätehtävää —</option>
                             <?php tm_parentOptions($meta); ?>
@@ -333,9 +312,7 @@ if ($activeOperationId !== null) {
             </div>
         </div>
     </div> 
-    <!-- Muokkausmodal loppuu --> 
 
-    <!-- Koostemodal — avautuu koostebkoksin napista. Sisältö täytetään JS:llä. -->
     <div class="modal-overlay" id="koosteModal" role="dialog" aria-modal="true" aria-labelledby="koosteTitle">
         <div class="modal modal-wide">
             <div class="modal-header">
@@ -354,9 +331,7 @@ if ($activeOperationId !== null) {
             </div>
         </div>
     </div>
-    <!-- Koostemodal loppuu -->
 
-    <!-- Operaatiomodal — avautuu uuden operaation luonnissa tai olemassa olevan muokkauksessa -->
     <div class="modal-overlay" id="operationModal" role="dialog" aria-modal="true" aria-labelledby="operationModalTitle">
         <div class="modal">
             <div class="modal-header">
@@ -364,7 +339,7 @@ if ($activeOperationId !== null) {
                 <button class="modal-close" id="operationModalClose" aria-label="Sulje">✕</button>
             </div>
             <div class="modal-body">
-                <div class="modal-error" id="operationModalError"></div> <!-- Virheilmoitus modalin sisällä -->
+                <div class="modal-error" id="operationModalError"></div>
                 <div>
                     <label for="opName">Operaation nimi</label>
                     <input type="text" id="opName" placeholder="esim. Kotihautausmaan siivous" maxlength="100" required autocomplete="off">
@@ -392,9 +367,7 @@ if ($activeOperationId !== null) {
             </div>
         </div>
     </div>
-    <!-- Operaatiomodal loppuu -->
 
-    <!-- Bub AI Assistant -->
     <div class="bub-widget" id="bub-widget">
         <button type="button" class="bub-small" id="bub-small" aria-label="Avaa Bub">
             <svg class="bub-svg bub-svg-small" viewBox="0 0 320 430" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -476,7 +449,6 @@ if ($activeOperationId !== null) {
             <symbol id="bub-character" viewBox="0 0 320 430">
                 <ellipse cx="160" cy="414" rx="94" ry="11" fill="#000000" opacity=".65"/>
 
-                <!-- Vartalo -->
                 <path
                     d="M54 430
                     C57 380 67 342 91 319
@@ -489,7 +461,6 @@ if ($activeOperationId !== null) {
                     filter="url(#bub-shadow)"
                 />
 
-                <!-- Pää -->
                 <path
                     d="M92 279
                     C78 263 73 240 73 215
@@ -506,7 +477,6 @@ if ($activeOperationId !== null) {
                     filter="url(#bub-shadow)"
                 />
 
-                <!-- Otsan kevyt ihotekstuuri -->
                 <path
                     d="M105 105
                     C119 76 138 63 160 62
@@ -517,7 +487,6 @@ if ($activeOperationId !== null) {
                     opacity=".16"
                 />
 
-                <!-- Kulmakarvat -->
                 <path
                     d="M91 148
                     C108 134 132 130 151 138"
@@ -536,11 +505,9 @@ if ($activeOperationId !== null) {
                     stroke-linecap="round"
                 />
 
-                <!-- Silmien ympärysten varjot -->
                 <ellipse cx="119" cy="177" rx="34" ry="27" fill="#30352a" opacity=".9"/>
                 <ellipse cx="201" cy="177" rx="34" ry="27" fill="#30352a" opacity=".9"/>
 
-                <!-- Silmien hehku -->
                 <ellipse
                     cx="120"
                     cy="178"
@@ -570,7 +537,6 @@ if ($activeOperationId !== null) {
                 <circle cx="116" cy="174" r="2.5" fill="#d9d0b4"/>
                 <circle cx="196" cy="174" r="2.5" fill="#d9d0b4"/>
 
-                <!-- Poskien varjot -->
                 <path
                     d="M89 203
                     C103 220 119 229 139 232"
@@ -591,7 +557,6 @@ if ($activeOperationId !== null) {
                     opacity=".5"
                 />
 
-                <!-- Nenä -->
                 <path
                     d="M153 169
                     C150 190 146 213 150 229
@@ -611,7 +576,6 @@ if ($activeOperationId !== null) {
                     stroke-linecap="round"
                 />
 
-                <!-- Suu ja parta -->
                 <g id="bub-mouth">
                     <path
                         class="bub-mouth-opening"
@@ -625,7 +589,6 @@ if ($activeOperationId !== null) {
                         stroke-width="3"
                     />
 
-                    <!-- Parta -->
                     <path
                         d="M122 250
                         C133 263 146 269 160 270
@@ -651,7 +614,6 @@ if ($activeOperationId !== null) {
                     />
                 </g>
 
-                <!-- Korvat -->
                 <path
                     d="M81 163
                     C72 159 65 164 63 175
@@ -698,7 +660,6 @@ if ($activeOperationId !== null) {
                     transform="translate(7 -25) rotate(8 247 184)"
                 />
 
-                <!-- Kaula -->
                 <path
                     d="M111 293
                     C125 306 142 312 160 312
@@ -710,7 +671,6 @@ if ($activeOperationId !== null) {
                     opacity=".75"
                 />
 
-                <!-- Paita -->
                 <path
                     d="M92 319
                     C111 308 135 304 160 304
@@ -723,7 +683,6 @@ if ($activeOperationId !== null) {
                     stroke-width="5"
                 />
 
-                <!-- Paidan kevyt rakenne -->
                 <path
                     d="M108 328
                     C123 338 141 344 160 344
@@ -738,7 +697,6 @@ if ($activeOperationId !== null) {
     </svg>   
     
 
-    <!-- Jumpscare-elementti — aluksi piilossa, näytetään satunnaisesti kun tehtäviä aloitetaan tai merkitään valmiiksi -->
     <div id="jumpScare" class="no-caret">
         <div class="zombie-wrapper">
             <div class="zombie-face">
@@ -749,11 +707,10 @@ if ($activeOperationId !== null) {
         </div>
     </div>
 
-    <!-- JavaScriptit ladataan sivun lopussa jotta HTML on valmis ennen scriptejä -->
-    <script src="assets/js/ui.js"></script><!-- Yleiset UI-toiminnot -->
-    <script src="assets/js/flatpickr.min.js"></script><!-- Flatpickr-kirjasto päivämäärävalitsimia varten — ladataan paikallisesti -->
-    <script src="assets/js/tasks.js"></script> <!-- Tehtävälogiikka -->
-    <script src="assets/js/bub.js"></script> <!-- AI-assistantti -->
+    <script src="assets/js/ui.js"></script>
+    <script src="assets/js/flatpickr.min.js"></script>
+    <script src="assets/js/tasks.js"></script>
+    <script src="assets/js/bub.js"></script>
     
 </body>
 </html>

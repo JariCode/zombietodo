@@ -1,8 +1,4 @@
-// ========================================
-// bub.js
-//
-// Zombie To-Do - Bub AI Assistant
-// ========================================
+// bub.js — Bub-tekoälyapuri
 document.addEventListener('DOMContentLoaded', () => {
     const widget = document.querySelector('#bub-widget');
     const smallButton = document.querySelector('#bub-small');
@@ -78,10 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
         messages.scrollTop = messages.scrollHeight;
     }
 
-    // Kirjoittaa Bubin vastauksen merkki kerrallaan ja pitää suun liikkeessä
-    // juuri niin kauan kuin kirjoitus kestää. Teksti menee samaan elementtiin,
-    // joten puhekupla kasvaa automaattisesti sisällön mukana.
-    // textContent (ei innerHTML) → XSS-turvallinen, kuten addMessage.
+    // Kirjoittaa vastauksen merkki kerrallaan. textContent estää HTML:n suorittamisen
     function typeMessage(text) {
         const message = document.createElement('div');
         message.className = 'bub-message bub-message-bub';
@@ -90,19 +83,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const chars = Array.from(text); // Array.from → ääkköset/emojit ehjinä
         let i = 0;
 
-        startSpeaking(); // Suu liikkeelle kirjoituksen ajaksi
+        startSpeaking();
 
         return new Promise(resolve => {
             const timer = setInterval(() => {
                 message.textContent += chars[i];
                 i++;
-                messages.scrollTop = messages.scrollHeight; // Seurataan kasvavaa kuplaa
+                messages.scrollTop = messages.scrollHeight;
                 if (i >= chars.length) {
                     clearInterval(timer);
-                    stopSpeaking(); // Suu kiinni kun teksti on valmis
+                    stopSpeaking();
                     resolve();
                 }
-            }, 28); // Kirjoitusnopeus ms/merkki — isompi = hitaampi
+            }, 28);
         });
     }
 

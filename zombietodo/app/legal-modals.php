@@ -7,7 +7,6 @@
 // ui.js avaa ja sulkee ikkunat.
 // ================================
 ?>
-<!-- KÄYTTÖEHDOT — Modal -->
 <div class="legal-overlay no-caret" id="legalTerms" role="dialog" aria-modal="true" aria-labelledby="legalTermsTitle">
     <div class="legal-modal">
         <div class="legal-header">
@@ -54,10 +53,6 @@
     </div>
 </div>
 
-<!-- ============================================
-     TIETOSUOJASELOSTE — Modal
-     Avautuu kun käyttäjä klikkaa "tietosuojaseloste"-linkkiä rekisteröintilomakkeessa
-     ============================================ -->
 <div class="legal-overlay no-caret" id="legalPrivacy" role="dialog" aria-modal="true" aria-labelledby="legalPrivacyTitle">
     <div class="legal-modal">
         <div class="legal-header">

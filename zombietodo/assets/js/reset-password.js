@@ -1,14 +1,5 @@
 'use strict';
-// ================================
-// reset-password.js
-//
-// Lukee salasanan palautuskoodin linkin #-osasta ja
-// lisää sen lomakkeeseen. #-osa ei koskaan lähde
-// palvelimelle osoitteen mukana, joten koodi ei
-// päädy lokeihin. Toimii samoin kuin rekisteroidy.js.
-//
-// Palvelin tarkistaa koodin aina itse.
-// ================================
+// Lukee palautuskoodin linkin #-osasta, joka ei lähde palvelimelle eikä päädy lokeihin
 (function() {
     const STORAGE_KEY = 'zombie_palautus';
     const VALID_CODE = /^[a-f0-9]{64}$/;
@@ -37,7 +28,6 @@
         notice.hidden = ok;
     }
 
-    // Palvelin hylkäsi edellisen koodin — unohdetaan se
     if (document.body.dataset.resetRejected === '1') forget();
 
     const fromUrl = takeCodeFromUrl();

@@ -28,12 +28,11 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zombie Reset</title>
-    <meta name="description" content="Zombie To-Do — salasanan palautus."> <!-- Selaimen ja hakukoneiden kuvausteksti -->
+    <meta name="description" content="Zombie To-Do — salasanan palautus.">
     <link rel="icon" type="image/png" href="assets/img/favicon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body<?= $resetRejected ? ' data-reset-rejected="1"' : '' ?>>
-    <!-- Veriantimaatio -->
     <div class="blood"></div>
 
     <div class="container no-caret">
@@ -49,13 +48,12 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
             <div class="auth-success"><?= htmlspecialchars($resetSuccess) ?></div>
         <?php endif; ?>
 
-        <!-- Salasanan vaihtolomake. Piilossa kunnes reset-password.js löytää koodin linkistä. Koodi tarkistetaan aina palvelimella -->
             <div class="auth-box" id="resetBox" hidden>
                 <h2 class="auth-title">Aseta uusi salasana</h2>
                 <form method="POST" action="app/actions.php" autocomplete="off" data-loading>
                     <input type="hidden" name="action" value="complete_password_reset">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="token" id="resetToken" value=""> <!-- reset-password.js täyttää -->
+                    <input type="hidden" name="token" id="resetToken" value="">
 
                     <label>Uusi salasana</label>
                     <div class="password-field">
@@ -72,7 +70,6 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
                     <button type="submit">Vaihda salasana 🔑</button>
                 </form>
             </div>
-            <!-- Koodi ei kelpaa tai puuttuu -->
             <div class="auth-box reset-invalid" id="resetNotice">
                 <div class="reset-invalid-icon">🧟</div>
                 <h2 class="auth-title">Linkki ei kelpaa</h2>
@@ -81,7 +78,6 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
                 <a href="index.php" class="reset-back-btn">↩ Takaisin kirjautumiseen</a>
             </div>
     </div>
-<!-- JavaScript -->
     <script src="assets/js/ui.js"></script>
     <script src="assets/js/reset-password.js"></script>
 </body>

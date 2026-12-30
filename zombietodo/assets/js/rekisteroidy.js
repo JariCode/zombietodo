@@ -1,18 +1,5 @@
 'use strict';
-// ================================
-// rekisteroidy.js
-//
-// Lukee kutsukoodin linkin #-osasta ja lisää sen
-// rekisteröitymislomakkeeseen. #-osa ei koskaan
-// lähde palvelimelle, joten koodi ei päädy lokeihin.
-//
-// Koodi säilytetään sessionStoragessa (vain tässä
-// välilehdessä), jotta se ei katoa, kun lomake
-// palautetaan virheen jälkeen.
-//
-// Tämä on vain käyttöliittymää: palvelin tarkistaa
-// kutsun aina itse.
-// ================================
+// Lukee kutsukoodin linkin #-osasta, joka ei lähde palvelimelle eikä päädy lokeihin
 (function() {
     const STORAGE_KEY = 'zombie_kutsu';
     const VALID_CODE = /^[a-f0-9]{64}$/;
@@ -41,7 +28,6 @@
         notice.hidden = ok;
     }
 
-    // Palvelin hylkäsi edellisen koodin — unohdetaan se
     if (document.body.dataset.inviteRejected === '1') forget();
 
     const fromUrl = takeCodeFromUrl();

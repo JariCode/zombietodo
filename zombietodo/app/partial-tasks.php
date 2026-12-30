@@ -78,7 +78,6 @@ $doneTasks->execute();
 $doneTasks = $doneTasks->get_result();
 ?>
 
-<!-- EI ALOITETUT -->
 <h2 class="section-title not-started">🧠 Ei aloitetut</h2>
 <div class="task-list">
 <?php while ($task = $notStarted->fetch_assoc()): ?>
@@ -97,7 +96,6 @@ $doneTasks = $doneTasks->get_result();
 <?php endwhile; ?>
 </div>
 
-<!-- KÄYNNISSÄ -->
 <h2 class="section-title in-progress">🪓 Käynnissä</h2>
 <div class="task-list">
 <?php while ($task = $inProgress->fetch_assoc()): ?>
@@ -120,7 +118,6 @@ $doneTasks = $doneTasks->get_result();
 <?php endwhile; ?>
 </div>
 
-<!-- VALMIIT -->
 <h2 class="section-title done-title">🪦 Valmiit</h2>
 <div class="task-list">
 <?php while ($task = $doneTasks->fetch_assoc()): ?>
@@ -146,8 +143,6 @@ $doneTasks = $doneTasks->get_result();
     </div>
 <?php endwhile; ?>
 </div>
-<!-- Päivitetyt päätehtävävalikon optiot. tasks.js poimii tämän ja päivittää
-     muokkausmodalin valikon varaston, jotta valikko pysyy ajan tasalla ilman sivun latausta. -->
 <template id="parentOptionsUpdate"><?php
     echo '<option value="0">— Ei päätehtävää —</option>';
     tm_parentOptions($meta);

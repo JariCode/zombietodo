@@ -59,38 +59,31 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
 <!DOCTYPE html>
 <html lang="fi">
 <head>
-    <meta charset="UTF-8"> <!-- Merkistö — tukee suomen kielen merkkejä -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Skaalautuu eri laitteille -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zombie To-Do</title>
-    <meta name="description" content="Zombie To-Do — selviä apokalypsistä hallitsemalla tehtäväsi. Kirjaudu sisään ja pidä zombit loitolla."> <!-- Selaimen ja hakukoneiden kuvausteksti -->
-    <link rel="canonical" href="https://zombietodo.jaricode.fi/"> <!-- Hakukoneille sivun virallinen URL -->
-    <link rel="icon" type="image/png" href="assets/img/favicon.png"> <!-- Selaimen välilehden ikoni -->
-    <link rel="stylesheet" href="assets/css/style.css"> <!-- Sovelluksen omat tyylit -->
+    <meta name="description" content="Zombie To-Do — selviä apokalypsistä hallitsemalla tehtäväsi. Kirjaudu sisään ja pidä zombit loitolla.">
+    <link rel="canonical" href="https://zombietodo.jaricode.fi/">
+    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
-    <!-- Veriantimaatio — valuu sivun yläreunasta ja häviää -->
     <div class="blood"></div>
-    <!--Pääkontaineri joka sisältää kaikki sivun elementit ja toiminnallisuudet.-->
     <div class="container no-caret" >
 
-        <!--Herokuva — suuri kuva joka esittelee sovelluksen teeman ja tunnelman.-->
         <img src="assets/img/Herokuva.webp" class="hero" alt="Zombie To-Do" width="1200" height="630"fetchpriority="high">
 
-        <!-- WIP-banneri — näkyy sivun yläosassa mihin voi vaihtaa sopivan tekstin -->
         <div class="wip-banner">🩸 THE UNDEAD ARE ORGANIZING TASKS... 🩸</div>
 
-        <!-- Sitaattilaatikko — hakee ja näyttää satunnaisen sitaatin ulkoisesta API:sta -->
         <div class="quote-box">
             <div class="quote-title">☠ SURVIVOR MESSAGE ☠</div>
             <div id="quoteText">
-                "<?= htmlspecialchars($quoteText) ?>"<!-- Näytä API:lta haettu sitaatti. htmlspecialchars estää mahdolliset haitalliset merkit-->
+                "<?= htmlspecialchars($quoteText) ?>"
             </div>
         </div>
 
-        <!-- Pääotsikko-->
         <h1>ZOMBIE LOGIN</h1>
 
-        <!-- Virheilmoitus. Näytetään vain jos virheitä on -->
         <?php if (!empty($_SESSION['error'])): ?>
             <div class="auth-error">
                 <?= htmlspecialchars($_SESSION['error']); ?>
@@ -98,7 +91,6 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
             </div>
         <?php endif; ?>
 
-        <!-- Onnistumisilmoitus. Esim. uloskirjautuminen onnistui -->
         <?php if (!empty($_SESSION['success'])): ?>
             <div class="auth-success">
                 <?= htmlspecialchars($_SESSION['success']); ?>
@@ -106,17 +98,16 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
             </div>
         <?php endif; ?>
 
-        <!-- Kirjautumislomake -->
         <div class="auth-box">
             <h2 class="auth-title">Kirjaudu sisään</h2>
             <form method="POST" action="app/actions.php" autocomplete="off" data-loading>
-                <input type="hidden" name="action" value="login"> <!-- Toiminto POST-datana URL:n sijaan -->
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>"> <!-- CSRF-suojaus. Estää lomakkeen väärennöksen ulkopuoliselta sivulta -->
+                <input type="hidden" name="action" value="login">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>">
                 <label>Sähköposti</label>
-                <input type="email" name="email" value="<?= htmlspecialchars($form_login_email) ?>" placeholder="example@domain.com" required autocomplete="off"> <!-- Arvo palautetaan kenttään kirjautumisvirheen jälkeen -->
+                <input type="email" name="email" value="<?= htmlspecialchars($form_login_email) ?>" placeholder="example@domain.com" required autocomplete="off">
                 <label>Salasana</label>
                 <div class="password-field">
-                    <input type="password" name="password" placeholder="********" required minlength="10" maxlength="72" autocomplete="off"> <!-- Min 10 merkkiä, max 72 bcryptin takia -->
+                    <input type="password" name="password" placeholder="********" required minlength="10" maxlength="72" autocomplete="off">
                     <button type="button" class="password-eye" aria-label="Näytä salasana">👁️</button>
                 </div>
                 <button type="submit">Kirjaudu sisään 🔑</button>
@@ -124,14 +115,12 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
             </form>
         </div>
 
-        <!-- Selosteet pidetään näkyvillä etusivulla. ui.js avaa ne ponnahdusikkunaan napin tekstin perusteella -->
         <p class="legal-links">
             <button type="button" class="link-btn">Käyttöehdot</button>
             <button type="button" class="link-btn">Tietosuojaseloste</button>
         </p>
     </div>
 
-<<!--SALASANAN PALAUTUS — Modal-->
 <div class="legal-overlay no-caret" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
     <div class="legal-modal">
         <div class="legal-header">
@@ -158,7 +147,6 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
 </div>
 
 <?php require __DIR__ . '/app/legal-modals.php'; // Käyttöehdot ja tietosuojaseloste, samat kuin kutsusivulla ?>
-<!--JavaScriptit. Lomakkeiden toiminnallisuudet-->
 <script src="assets/js/ui.js"></script>
 </body>
 </html>

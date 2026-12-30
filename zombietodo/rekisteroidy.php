@@ -32,16 +32,15 @@ if (!isset($_SESSION['register_form_opened'])) {
 <!DOCTYPE html>
 <html lang="fi">
 <head>
-    <meta charset="UTF-8"> <!-- Merkistö — tukee suomen kielen merkkejä -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Skaalautuu eri laitteille -->
-    <meta name="robots" content="noindex"> <!-- Kutsusivua ei tarvita hakukoneissa -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
     <title>Zombie Recruit</title>
     <meta name="description" content="Zombie To-Do — tilin luonti kutsulla.">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png"> <!-- Selaimen välilehden ikoni -->
-    <link rel="stylesheet" href="assets/css/style.css"> <!-- Sovelluksen omat tyylit -->
+    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body<?= $inviteRejected ? ' data-invite-rejected="1"' : '' ?>>
-    <!-- Veriantimaatio — valuu sivun yläreunasta ja häviää -->
     <div class="blood"></div>
 
     <div class="container no-caret">
@@ -49,7 +48,6 @@ if (!isset($_SESSION['register_form_opened'])) {
 
         <h1>ZOMBIE RECRUIT</h1>
 
-        <!-- Virheilmoitus. Näytetään vain jos virheitä on -->
         <?php if (!empty($_SESSION['error'])): ?>
             <div class="auth-error">
                 <?= htmlspecialchars($_SESSION['error']); ?>
@@ -57,7 +55,6 @@ if (!isset($_SESSION['register_form_opened'])) {
             </div>
         <?php endif; ?>
 
-        <!-- Näkyy kun kutsua ei ole. rekisteroidy.js piilottaa tämän ja näyttää lomakkeen, jos linkissä on kutsu -->
         <div class="auth-box reset-invalid" id="inviteNotice">
             <div class="reset-invalid-icon">🧟</div>
             <h2 class="auth-title">Vain kutsutuille</h2>
@@ -66,30 +63,28 @@ if (!isset($_SESSION['register_form_opened'])) {
             <a href="index.php" class="reset-back-btn">↩ Takaisin kirjautumiseen</a>
         </div>
 
-        <!-- Rekisteröitymislomake. Piilossa kunnes rekisteroidy.js löytää kutsun linkistä. Kutsu tarkistetaan aina palvelimella -->
         <div class="auth-box" id="registerBox" hidden>
             <h2 class="auth-title">Rekisteröidy</h2>
             <form method="POST" action="app/actions.php" autocomplete="off" data-loading>
-                <input type="hidden" name="action" value="register"> <!-- Toiminto POST-datana URL:n sijaan -->
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>"> <!-- CSRF-suojaus. Estää lomakkeen väärennöksen ulkopuoliselta sivulta -->
-                <input type="hidden" name="invite" id="inviteCode" value=""> <!-- Kutsukoodi. rekisteroidy.js täyttää -->
-                <!-- Hunajapurkki botteja varten. Piilotettu style.css:ssä, ihminen ei näe kenttää. Jos kentässä on tekstiä, tiliä ei luoda -->
+                <input type="hidden" name="action" value="register">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCSRFToken(), ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="invite" id="inviteCode" value="">
                 <div class="form-extra" aria-hidden="true">
                     <label for="registerWebsite">Jätä tämä kenttä tyhjäksi</label>
                     <input type="text" id="registerWebsite" name="website" value="" tabindex="-1" autocomplete="off">
                 </div>
                 <label>Käyttäjänimi</label>
-                <input type="text" name="username" value="<?= htmlspecialchars($form_username) ?>" placeholder="ZombieMaster91" required minlength="3" maxlength="30" autocomplete="off"> <!-- Arvo palautetaan kentälle virheen jälkeen. Min 3, max 30 merkkiä -->
+                <input type="text" name="username" value="<?= htmlspecialchars($form_username) ?>" placeholder="ZombieMaster91" required minlength="3" maxlength="30" autocomplete="off">
                 <label>Sähköposti</label>
-                <input type="email" name="email" value="<?= htmlspecialchars($form_email) ?>" placeholder="example@domain.com" required autocomplete="off"> <!-- Arvo palautetaan kentälle virheen jälkeen -->
+                <input type="email" name="email" value="<?= htmlspecialchars($form_email) ?>" placeholder="example@domain.com" required autocomplete="off">
                 <label>Salasana</label>
                 <div class="password-field">
-                    <input type="password" name="password" placeholder="********" required minlength="10" maxlength="72" autocomplete="off"> <!-- Min 10 merkkiä, max 72 bcryptin takia -->
+                    <input type="password" name="password" placeholder="********" required minlength="10" maxlength="72" autocomplete="off">
                     <button type="button" class="password-eye" aria-label="Näytä salasana">👁️</button>
                 </div>
                 <label>Toista salasana</label>
                 <div class="password-field">
-                    <input type="password" name="password_confirm" placeholder="********" required minlength="10" maxlength="72" autocomplete="off"> <!-- Samat rajat kuin salasanakentässä -->
+                    <input type="password" name="password_confirm" placeholder="********" required minlength="10" maxlength="72" autocomplete="off">
                     <button type="button" class="password-eye" aria-label="Näytä salasana">👁️</button>
                 </div>
                 <div class="checkbox-wrapper no-caret">
@@ -106,7 +101,6 @@ if (!isset($_SESSION['register_form_opened'])) {
     </div>
 
 <?php require __DIR__ . '/app/legal-modals.php'; // Käyttöehdot ja tietosuojaseloste, samat kuin etusivulla ?>
-<!-- JavaScriptit -->
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/rekisteroidy.js"></script>
 </body>
