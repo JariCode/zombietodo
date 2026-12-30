@@ -57,7 +57,7 @@ document.querySelectorAll('.auth-error, .auth-success').forEach(function(msg) {
 // ===========================================================
 document.querySelectorAll('.link-btn').forEach(function(btn) {
     btn.addEventListener('click', function() {
-        const type = btn.textContent.trim().startsWith('käyttöehdot') ? 'terms' : 'privacy';
+        const type = btn.textContent.trim().toLowerCase().startsWith('käyttöehdot') ? 'terms' : 'privacy';
         openLegalModal(type);
     });
 });

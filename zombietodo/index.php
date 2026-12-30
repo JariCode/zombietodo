@@ -126,8 +126,8 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
 
         <!-- Selosteet pidetään näkyvillä etusivulla. ui.js avaa ne ponnahdusikkunaan napin tekstin perusteella -->
         <p class="legal-links">
-            <button type="button" class="link-btn">käyttöehdot</button>
-            <button type="button" class="link-btn">tietosuojaseloste</button>
+            <button type="button" class="link-btn">Käyttöehdot</button>
+            <button type="button" class="link-btn">Tietosuojaseloste</button>
         </p>
     </div>
 
