@@ -37,7 +37,7 @@ if (!isset($_SESSION['register_form_opened'])) {
     <meta name="robots" content="noindex">
     <title>Zombie Recruit</title>
     <meta name="description" content="Zombie To-Do — tilin luonti kutsulla.">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>

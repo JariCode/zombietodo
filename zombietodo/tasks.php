@@ -113,7 +113,7 @@ if ($activeOperationId !== null) {
     <meta name="csrf-token" content="<?= clean(generateCSRFToken()) ?>">
     <title>Zombie To-Do</title>
     <meta name="description" content="Zombie To-Do — hallitse tehtäväsi ja selviä apokalypsistä.">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/flatpickr.min.css">
     <link rel="stylesheet" href="assets/css/style.css?v=<?= (int)@filemtime(__DIR__ . '/assets/css/style.css') ?>">

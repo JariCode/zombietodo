@@ -64,7 +64,7 @@ if ($apiKey !== '' && !$quoteIsFresh) { // Tehdään API-kutsu vain jos avain on
     <title>Zombie To-Do</title>
     <meta name="description" content="Zombie To-Do — selviä apokalypsistä hallitsemalla tehtäväsi. Kirjaudu sisään ja pidä zombit loitolla.">
     <link rel="canonical" href="https://zombietodo.jaricode.fi/">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>

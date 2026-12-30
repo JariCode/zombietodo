@@ -29,7 +29,7 @@ unset($_SESSION['reset_error'], $_SESSION['reset_success']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Zombie Reset</title>
     <meta name="description" content="Zombie To-Do — salasanan palautus.">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/style.css">
 </head>
