@@ -784,7 +784,7 @@ function k_build(tasks) {
         html += '<div class="kooste-list">';
         roots.forEach(function(root) {
             const total = k_fmtHours(k_subtree(root.id, childrenByParent, byId));
-            html += '<div class="kooste-row"><div class="kooste-name">' + k_esc(root.text) + '</div><div class="kooste-hours">';
+            html += '<div class="kooste-group"><div class="kooste-row"><div class="kooste-name">' + k_esc(root.text) + '</div><div class="kooste-hours">';
             html += '<span class="k-total">' + total + ' h</span>';
             html += '</div></div>';
             // Silmukkasuoja per juuri — päätehtävä merkitään käsitellyksi ennen alipuun piirtoa
@@ -793,6 +793,7 @@ function k_build(tasks) {
             if (childrenHtml) {
                 html += '<div class="kooste-children">' + childrenHtml + '</div>';
             }
+            html += '</div>';
         });
         html += '</div>';
     }

@@ -2686,64 +2686,118 @@ body::-webkit-scrollbar-thumb:hover,
 .tlp-range { color: #666; font-family: 'Courier New', monospace; }
 .tlp-hours { font-weight: 700; }
 
+/* Näytöllä nollakokoinen, jotta kuva on jo ladattu tulostettaessa */
+#koosteModal .modal-header::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 0;
+    background: url('../img/Herokuva.webp') center/cover no-repeat;
+}
+
 @media print {
     /* display: none, jotta piilotetut elementit eivät tee tyhjiä sivuja */
     body > *:not(#koosteModal) { display: none !important; }
 
     body { background: none !important; }
 
-    /* Pakotetaan taustavärit tulostumaan */
-    #koosteModal, #koosteModal * {
+    /* Pakotetaan taustavärit ja herokuva tulostumaan */
+    #koosteModal, #koosteModal *, #koosteModal .modal-header::after {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
+    #koosteModal * { text-shadow: none !important; }
 
-    #koosteModal {
+    /* Poistetaan korkeusrajat, jotta koko sisältö tulostuu */
+    #koosteModal,
+    #koosteModal .modal.modal-wide,
+    #koosteModal .modal.modal-wide .modal-body {
+        display: block;
         position: static;
         width: 100%;
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        display: block;
-        padding: 10px;
-        box-sizing: border-box;
-        background: #120000 !important;
-    }
-    /* Poistetaan korkeusraja, jotta koko sisältö tulostuu */
-    #koosteModal .modal.modal-wide {
         max-width: 100%;
-        width: 100%;
         height: auto !important;
         max-height: none !important;
         overflow: visible !important;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+        animation: none;
+        background: #fff !important;
     }
-    #koosteModal .modal.modal-wide .modal-body {
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-    }
+
     #koosteModal .modal-header .modal-close,
     #koosteModal .modal-footer { display: none !important; }
 
+    #koosteModal .modal-header {
+        padding: 0 0 10px 0;
+        margin-bottom: 12px;
+        border-bottom: 3px solid #a01414;
+        break-inside: avoid;
+    }
+    #koosteModal .modal-header > div { min-width: 0; }
+    #koosteModal .modal-header::after {
+        position: static;
+        flex: none;
+        width: 28mm;
+        height: 28mm;
+        margin-left: 16px;
+        border: 2px solid #a01414;
+        box-sizing: border-box;
+    }
+    #koosteModal .modal-header h2 { color: #a01414; font-size: 2rem; }
+    #koosteModal .kooste-op-name {
+        background: #ececec;
+        color: #222;
+        border-left-width: 5px;
+        box-shadow: none !important;
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
+    }
+
+    .kooste-total {
+        background: #fff;
+        border: 1px solid #a01414;
+        border-left-width: 6px;
+        color: #222;
+        break-inside: avoid;
+    }
+    .kooste-total strong { color: #a01414; font-size: 1.3rem; }
+    #koosteModal .empty-hint { color: #333; }
+
+    .kooste-heading.in-progress,
+    .kooste-heading.done-title { color: #111; }
+
+    .kooste-row {
+        flex-direction: row;
+        align-items: center;
+        background: #ececec;
+        border: 1px solid #bbb;
+        border-left: 5px solid #a01414;
+        padding: 7px 12px;
+    }
+    .kooste-name, .tlp-name { color: #1a1a1a; }
+    .kooste-hours .k-total, .tlp-hours { color: #a01414; }
+    .kooste-children { border-left-color: #bbb; }
+    .kooste-subrow { border-bottom: 1px dotted #ccc; padding: 4px 8px; }
+    .kooste-subname, .kooste-subhours { color: #333; }
+
     .tl-list { display: none !important; }
     .timeline-print { display: block !important; }
-    .tlp-row {
-        border: 1px solid #660000;
-        border-left: 4px solid #660000;
-        margin-bottom: 4px;
-        break-inside: avoid; /* Rivi ei katkea sivun yli */
-    }
+    .tlp-row { background: #fff; border: 1px solid #bbb; border-left: 4px solid #444; }
+    .tlp-row:nth-child(odd) { background: #f4f4f4; }
     .tlp-row.status-not_started { border-left-color: #bb3333; }
     .tlp-row.status-in_progress { border-left-color: #cc8833; }
-    .tlp-row.status-done        { border-left-color: #55aa55; }
-    .tlp-name  { color: #ffdddd; }
-    .tlp-range { color: #aa8888; }
-    .tlp-hours { color: #ff6666; }
+    .tlp-row.status-done        { border-left-color: #444; }
+    .tlp-range { color: #555; }
 
-    .kooste-heading { break-after: avoid; }
-    .kooste-row, .kooste-subrow, .kooste-total { break-inside: avoid; }
+    /* Päätehtävä ja alitehtävät samalle sivulle */
+    .kooste-group, .kooste-row, .kooste-subrow, .tlp-row { break-inside: avoid; }
 
-    /* Poistetaan selaimen omat sivun reunukset, jotta tumma tausta täyttää sivun */
+    /* Firefox ei tue break-after: avoid, joten otsikko varaa tilaa myös seuraavalle riville */
+    .kooste-heading { break-after: avoid; break-inside: avoid; }
+    .kooste-heading::after { content: ''; display: block; height: 80px; margin-bottom: -80px; }
+
     @page { margin: 10mm; }
 }
 
